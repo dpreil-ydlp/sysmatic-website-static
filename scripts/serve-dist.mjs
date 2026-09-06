@@ -16,6 +16,8 @@ const asanaToken = process.env.ASANA_ACCESS_TOKEN || "";
 const asanaWorkspaceGid = process.env.ASANA_WORKSPACE_GID || "";
 const asanaAssigneeGid = process.env.ASANA_ASSIGNEE_GID || "";
 const asanaProjectGid = process.env.ASANA_PROJECT_GID || "";
+const pipedriveApiToken = process.env.PIPEDRIVE_API_TOKEN || "";
+const pipedriveApiOrigin = "https://sysmatic.pipedrive.com";
 
 const contentTypes = {
   ".css": "text/css; charset=utf-8",
@@ -90,28 +92,152 @@ function auditRequestFormData(record) {
   return form;
 }
 
+function auditRequestNotes(record) {
+  const name = String(record.name || "Unknown lead").trim();
+  const company = String(record.company || "").trim();
+  return [
+    "New Sysmatic systems audit request",
+    "",
+    `Name: ${name}`,
+    `Email: ${record.email || ""}`,
+    record.phone ? `Phone: ${record.phone}` : "",
+    company ? `Company: ${company}` : "",
+    record.tools ? `Tools: ${record.tools}` : "",
+    "",
+    "Biggest bottleneck:",
+    record.bottleneck || "",
+    "",
+    `Submitted: ${record.submittedAt || record.receivedAt || new Date().toISOString()}`,
+    `Source: ${record.source || "sysmatic-contact"}`,
+  ].filter(Boolean).join("\n");
+}
+
+async function readPipedriveData(response, operation) {
+  if (!response.ok) {
+    throw new Error(`Pipedrive ${operation} failed (${response.status})`);
+  }
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error(`Pipedrive ${operation} returned an invalid response`);
+  }
+
+  if (!payload || payload.success === false || payload.data === undefined) {
+    throw new Error(`Pipedrive ${operation} failed`);
+  }
+  return payload.data;
+}
+
+async function pipedriveRequest(pathname, searchParams, init = {}) {
+  const url = new URL(pathname, pipedriveApiOrigin);
+  for (const [key, value] of Object.entries(searchParams || {})) {
+    url.searchParams.set(key, value);
+  }
+  return fetch(url, {
+    ...init,
+    headers: {
+      ...init.headers,
+      "x-api-token": pipedriveApiToken,
+    },
+  });
+}
+
+function pipedrivePersonEmails(person) {
+  const emails = person?.emails ?? person?.email ?? [];
+  return (Array.isArray(emails) ? emails : [emails])
+    .map((email) => {
+      if (email && typeof email === "object") return String(email.value || "").toLowerCase();
+      return String(email || "").toLowerCase();
+    })
+    .filter(Boolean);
+}
+
+async function findPipedrivePersonByEmail(email) {
+  const data = await readPipedriveData(
+    await pipedriveRequest("/api/v1/persons/search", { term: email }),
+    "person search",
+  );
+
+  for (const item of data.items || []) {
+    const person = item.item || item;
+    if (pipedrivePersonEmails(person).includes(email)) {
+      return person;
+    }
+  }
+  return null;
+}
+
+async function deliverPipedriveRequest(record) {
+  const email = String(record.email || "").trim().toLowerCase();
+  const existingPerson = await findPipedrivePersonByEmail(email);
+
+  let personId;
+  if (existingPerson?.id) {
+    personId = existingPerson.id;
+  } else {
+    const personData = await readPipedriveData(
+      await pipedriveRequest("/api/v1/persons", {}, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: String(record.name || "").trim(),
+          email,
+          phone: String(record.phone || "").trim(),
+        }),
+      }),
+      "person creation",
+    );
+    personId = personData.id;
+  }
+
+  if (!personId) {
+    throw new Error("Pipedrive person id is missing");
+  }
+
+  const name = String(record.name || "Unknown lead").trim();
+  const company = String(record.company || "").trim();
+  const leadData = await readPipedriveData(
+    await pipedriveRequest("/api/v1/leads", {}, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: `Sysmatic audit request: ${company || name}`,
+        person_id: personId,
+      }),
+    }),
+    "lead creation",
+  );
+
+  if (!leadData.id) {
+    throw new Error("Pipedrive lead id is missing");
+  }
+
+  await readPipedriveData(
+    await pipedriveRequest("/api/v1/notes", {}, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        lead_id: leadData.id,
+        content: auditRequestNotes(record),
+      }),
+    }),
+    "lead note creation",
+  );
+}
+
 async function deliverAuditRequest(record) {
   const deliveries = ["local-log"];
 
-  if (asanaToken && asanaWorkspaceGid) {
+  if (pipedriveApiToken) {
+    await deliverPipedriveRequest(record);
+    deliveries.push("pipedrive-lead");
+  } else if (asanaToken && asanaWorkspaceGid) {
     const name = String(record.name || "Unknown lead").trim();
     const company = String(record.company || "").trim();
     const taskName = `Sysmatic audit request: ${company || name}`;
-    const notes = [
-      "New Sysmatic systems audit request",
-      "",
-      `Name: ${name}`,
-      `Email: ${record.email || ""}`,
-      record.phone ? `Phone: ${record.phone}` : "",
-      company ? `Company: ${company}` : "",
-      record.tools ? `Tools: ${record.tools}` : "",
-      "",
-      "Biggest bottleneck:",
-      record.bottleneck || "",
-      "",
-      `Submitted: ${record.submittedAt || record.receivedAt || new Date().toISOString()}`,
-      `Source: ${record.source || "sysmatic-contact"}`,
-    ].filter(Boolean).join("\n");
+    const notes = auditRequestNotes(record);
     const data = {
       name: taskName,
       notes,
@@ -128,8 +254,7 @@ async function deliverAuditRequest(record) {
       body: JSON.stringify({ data }),
     });
     if (!asanaResponse.ok) {
-      const detail = await asanaResponse.text().catch(() => "");
-      throw new Error(`Asana delivery failed: ${asanaResponse.status} ${detail.slice(0, 240)}`);
+      throw new Error(`Asana delivery failed (${asanaResponse.status})`);
     }
     deliveries.push("asana-task");
   }
@@ -205,8 +330,8 @@ async function handleAuditRequest(request, response) {
     }
     response.writeHead(200, { "content-type": "application/json; charset=utf-8" });
     response.end(JSON.stringify({ ok: true, deliveries }));
-  } catch (error) {
-    console.error(error);
+  } catch {
+    console.error("audit request delivery failed");
     response.writeHead(500, { "content-type": "application/json; charset=utf-8" });
     response.end(JSON.stringify({ ok: false, error: "submission failed" }));
   }

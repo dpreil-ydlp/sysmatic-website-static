@@ -13,10 +13,10 @@
 <link rel="icon" type="image/png" href="/assets/favicon.png" />
 <meta property="og:image" content="https://sysmatic.ai/og.png" />
 <script>document.documentElement.classList.add("js")</script>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="/assets/site.css" />
+<link rel="preload" href="/assets/fonts/instrument-serif-regular.5eb09b5a.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/assets/fonts/ibm-plex-sans.e2291e84.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="/assets/site.66600493.css" />
+<script type="speculationrules">{"prerender":[{"source":"document","where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/contact/thanks*","/api/*"]}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -177,7 +177,7 @@ html.js .full-story:not(.is-open){display:none}
     <nav aria-label="Company"><b>Company</b><a href="/about/">About</a><a href="/contact/">Contact</a><a href="mailto:dovid@sysmatic.ai">dovid@sysmatic.ai</a><a href="https://www.linkedin.com/in/dovid-preil/" rel="noopener">LinkedIn</a></nav>
   </div>
 </footer>
-<script src="/assets/site.js" defer></script>
+<script src="/assets/site.8746a35b.js" defer></script>
 <script>(()=>{const buttons=[...document.querySelectorAll('[data-story]')],short=document.getElementById('short'),full=document.getElementById('full');
 const set=which=>{buttons.forEach(b=>{const active=b.dataset.story===which;b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-expanded',String(active));});full.classList.toggle('is-open',which==='full');short.hidden=which==='full';if(which==='full'){full.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});full.focus({preventScroll:true});}else{short.hidden=false;short.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}};
 buttons.forEach(b=>{b.setAttribute('role','button');b.setAttribute('aria-pressed',String(b.dataset.story==='short'));b.setAttribute('aria-expanded',String(b.dataset.story==='short'));b.addEventListener('click',event=>{event.preventDefault();set(b.dataset.story);});b.addEventListener('keydown',event=>{if(event.code==='Space'){event.preventDefault();b.click();}});});})();</script>

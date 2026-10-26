@@ -88,6 +88,8 @@ try {
   }
   if (malformed.status === 400 && (malformed.body || "").length > 200) failures.push("/%FF: expected a short response body");
   if (rootResult.status !== 200) failures.push(`GET / after malformed requests: expected 200; got ${rootResult.status ?? rootResult.error}`);
+  const notFoundResponse = await fetch(`${baseUrl}/missing-speed-contract-route/`);
+  if (notFoundResponse.status !== 404) failures.push(`GET missing route: expected HTTP 404; got ${notFoundResponse.status}`);
   if (child.exitCode !== null) failures.push(`Server process exited with code ${child.exitCode}`);
 
   if (failures.length) {
@@ -104,6 +106,7 @@ try {
   console.log(`PASS malformed request regression on port ${port}`);
   for (const result of results) console.log(`${result.status} ${result.path}`);
   console.log(`${rootResult.status} / after malformed requests`);
+  console.log(`${notFoundResponse.status} missing route`);
   console.log(`Server alive: ${child.exitCode === null}`);
 } finally {
   if (child.exitCode === null) {

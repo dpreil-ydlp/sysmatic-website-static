@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/serve-dist.mjs",
-    "test": "node scripts/test-serve-dist.mjs"
+    "test": "node scripts/test-serve-dist.mjs && node scripts/test-speed-contract.mjs"
   },
   "engines": {
     "node": ">=20"

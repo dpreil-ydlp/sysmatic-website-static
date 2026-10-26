@@ -29,6 +29,7 @@ const contentTypes = {
   ".jpeg": "image/jpeg",
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
+  ".woff2": "font/woff2",
 };
 
 function requestPath(url) {
@@ -386,12 +387,13 @@ createServer(async (request, response) => {
   const ext = path.extname(responseFile);
   const headers = {
     "content-type": contentTypes[ext] || "application/octet-stream",
-    "cache-control":
-      ext === ".html" ? "no-store, no-cache, max-age=0, must-revalidate" : "public, max-age=31536000, immutable",
+    "cache-control": ext === ".html"
+      ? "public, max-age=60, stale-while-revalidate=300"
+      : /\.[a-f0-9]{8}\./i.test(path.basename(responseFile))
+        ? "public, max-age=31536000, immutable"
+        : "public, max-age=300",
   };
   if (ext === ".html") {
-    headers.pragma = "no-cache";
-    headers.expires = "0";
     headers["x-sysmatic-content"] = "deep-homepage-v4";
   }
   response.writeHead(file ? 200 : 404, headers);

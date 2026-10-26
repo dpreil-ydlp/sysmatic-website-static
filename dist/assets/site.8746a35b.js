@@ -1,4 +1,25 @@
 (() => {
+  // Prefetch same-origin pages on hover or touch when speculation rules are unavailable.
+  if (!HTMLScriptElement.supports?.("speculationrules")) {
+    const prefetched = new Set();
+    const prefetchLink = event => {
+      const target = event.target;
+      const anchor = target instanceof Element ? target.closest("a[href]") : null;
+      if (!anchor || anchor.hasAttribute("download")) return;
+      const url = new URL(anchor.href, location.href);
+      if (url.origin !== location.origin || url.pathname.replace(/\/+$/, "") === "/contact/thanks" || url.pathname.startsWith("/contact/thanks/") || url.pathname.startsWith("/api/")) return;
+      url.hash = "";
+      if (prefetched.has(url.href)) return;
+      prefetched.add(url.href);
+      const link = document.createElement("link");
+      link.rel = "prefetch";
+      link.href = url.href;
+      document.head.append(link);
+    };
+    document.addEventListener("pointerenter", prefetchLink, true);
+    document.addEventListener("touchstart", prefetchLink, { capture: true, passive: true });
+  }
+
   // mobile menu
   const toggle = document.querySelector(".menu-btn");
   const nav = document.getElementById("site-nav");

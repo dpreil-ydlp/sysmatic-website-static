@@ -31,9 +31,21 @@ const contentTypes = {
   ".webp": "image/webp",
 };
 
+function requestPath(url) {
+  try {
+    return new URL(url, `http://${host}:${port}`).pathname;
+  } catch {
+    throw new URIError("Malformed request URL");
+  }
+}
+
 function cleanPath(url) {
-  const pathname = new URL(url, `http://${host}:${port}`).pathname;
-  return decodeURIComponent(pathname).replace(/^\/+/, "");
+  return decodeURIComponent(requestPath(url)).replace(/^\/+/, "");
+}
+
+function respondBadRequest(response) {
+  response.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
+  response.end("Bad request URL\n");
 }
 
 async function exists(file) {
@@ -338,7 +350,15 @@ async function handleAuditRequest(request, response) {
 }
 
 createServer(async (request, response) => {
-  const pathname = new URL(request.url || "/", `http://${host}:${port}`).pathname;
+  let pathname;
+  try {
+    pathname = requestPath(request.url || "/");
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error;
+    respondBadRequest(response);
+    return;
+  }
+
   if (request.method === "POST" && pathname === "/api/audit-requests") {
     await handleAuditRequest(request, response);
     return;
@@ -347,7 +367,14 @@ createServer(async (request, response) => {
   const apiFallback = pathname === "/api/audit-requests" && request.method !== "POST"
     ? path.join(root, "index.html")
     : null;
-  const file = apiFallback || await resolveFile(request.url || "/");
+  let file;
+  try {
+    file = apiFallback || await resolveFile(request.url || "/");
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error;
+    respondBadRequest(response);
+    return;
+  }
   const notFoundFile = path.join(root, "404.html");
   const responseFile = file || (await exists(notFoundFile) ? notFoundFile : null);
   if (!responseFile) {

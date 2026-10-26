@@ -16,6 +16,7 @@ const now = nowArg === -1 ? new Date() : new Date(args[nowArg + 1]);
 if (!Number.isFinite(now.getTime())) throw new Error("--now must be a valid date");
 const today = now.toISOString().slice(0, 10);
 const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+const cutoffDay = cutoff.toISOString().slice(0, 10);
 const manifestPath = path.join(repoRoot, "assets-manifest.json");
 const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
 const staged = path.join(repoRoot, ".dist-release-" + process.pid);
@@ -81,17 +82,44 @@ async function walk(dir) {
 }
 await walk(staged);
 
+const previouslyReferenced = new Set();
+async function collectReferences(dir) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      await collectReferences(file);
+    } else if (entry.isFile() && /\.(?:html|css|js)$/i.test(entry.name)) {
+      const contents = await readFile(file, "utf8");
+      for (const match of contents.matchAll(/(?:\/|(?:\.\.\/)+)assets\/[A-Za-z0-9_./-]+/g)) {
+        const assetPath = match[0].startsWith("/") ? match[0] : "/" + match[0].replace(/^(?:\.\.\/)+/, "");
+        if (isHashedAsset(assetPath)) previouslyReferenced.add(assetPath);
+      }
+    }
+  }
+}
+await collectReferences(dist);
+
+for (const assetPath of previouslyReferenced) {
+  const metadata = manifest[assetPath];
+  if (metadata) {
+    manifest[assetPath] = {
+      first_released: metadata.first_released || metadata.last_released || today,
+      last_referenced: today,
+    };
+  }
+}
+
 for (const assetPath of Object.keys(manifest)) {
   const metadata = manifest[assetPath];
-  const lastReleased = metadata.last_released || metadata.first_released;
-  const recent = new Date(lastReleased + "T00:00:00Z") >= cutoff;
+  const lastReferenced = metadata.last_referenced || metadata.last_released || metadata.first_released;
+  const recent = lastReferenced >= cutoffDay;
   if (!recent && !incomingAssets.has(assetPath)) continue;
 
   const filename = path.join(staged, assetPath.replace(/^\/+/, ""));
   if (incomingAssets.has(assetPath)) {
     nextManifest[assetPath] = {
       first_released: metadata.first_released || today,
-      last_released: today,
+      last_referenced: today,
     };
     continue;
   }
@@ -108,7 +136,7 @@ for (const assetPath of Object.keys(manifest)) {
   if (await exists(filename)) {
     nextManifest[assetPath] = {
       first_released: metadata.first_released,
-      last_released: lastReleased,
+      last_referenced: lastReferenced,
     };
   }
 }
@@ -117,7 +145,7 @@ for (const assetPath of incomingAssets) {
   const previous = manifest[assetPath];
   nextManifest[assetPath] = {
     first_released: previous?.first_released || today,
-    last_released: today,
+    last_referenced: today,
   };
 }
 

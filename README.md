@@ -29,4 +29,4 @@ git commit -m "Restore previous site HTML with retained assets"
 git push origin main
 ```
 
-Deploy the new commit through DigitalOcean's manual deployment action. This forward release keeps hashed assets referenced by the previous 30 days of releases; using DigitalOcean's older deployment can drop newer assets.
+Deploy the new commit through DigitalOcean's manual deployment action. This forward release keeps hashed assets for 30 days after their last reference; using DigitalOcean's older deployment can drop newer assets.

@@ -82,6 +82,10 @@ with tempfile.TemporaryDirectory(prefix="asset-retention-") as temp:
         old_html = (root / "dist/case-studies/index.html").read_text()
         old_css = re.search(r'<link rel="stylesheet" href="([^"]+)"', old_html)[1]
         old_css_text = (root / "dist" / old_css.lstrip("/")).read_text()
+        manifest_path = root / "assets-manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        manifest[old_css]["last_referenced"] = "2026-09-01"
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
 
         # Simulate a CSS-only build with new content and a new content hash.
         forward = Path(temp) / "forward"
@@ -93,7 +97,7 @@ with tempfile.TemporaryDirectory(prefix="asset-retention-") as temp:
         (forward / old_css.lstrip("/")).unlink()
         for html_file in forward.rglob("*.html"):
             html_file.write_text(html_file.read_text().replace(old_css, "/assets/" + new_name))
-        merge(root, forward, "2026-10-26T12:00:00Z")
+        merge(root, forward, "2026-11-26T12:00:00Z")
         assert (root / "dist/logo.png").exists(), "unhashed static file missing from new build was dropped"
 
         with sync_playwright() as playwright:
@@ -108,10 +112,14 @@ with tempfile.TemporaryDirectory(prefix="asset-retention-") as temp:
                 status=200, content_type="text/html", body=old_html))
             page.goto(cached_url, wait_until="networkidle")
             old_status = next((code for url, code in css_responses if url == base + old_css), None)
+            assert old_status == 200, "cached HTML CSS returned " + str(old_status)
+            refreshed = json.loads(manifest_path.read_text())[old_css]
+            assert refreshed == {
+                "first_released": "2026-10-26", "last_referenced": "2026-11-26"
+            }, "current asset dates were not migrated and refreshed: " + str(refreshed)
             computed = page.evaluate(
                 "({font:getComputedStyle(document.body).fontFamily,"
                 "margin:getComputedStyle(document.body).margin})")
-            assert old_status == 200, "cached HTML CSS returned " + str(old_status)
             assert "Times" not in computed["font"], "fallback font applied: " + str(computed)
             assert computed["margin"] != "8px", "browser default margin applied: " + str(computed)
             page.unroute(cached_url)
@@ -164,22 +172,25 @@ with tempfile.TemporaryDirectory(prefix="asset-retention-") as temp:
         assert all(code == 200 for code in legacy_statuses.values()), str(legacy_statuses)
         print("(c) PASS pre-speed HTML assets: " + str(legacy_statuses))
 
-        manifest_path = root / "assets-manifest.json"
         manifest = json.loads(manifest_path.read_text())
         old_name, recent_name = "site.01234567.css", "site.89abcdef.css"
         for name in (old_name, recent_name):
             (root / "dist/assets" / name).write_text("body { color: black; }\n")
-        manifest["/assets/" + old_name] = {"first_released": "2026-09-01"}
-        manifest["/assets/" + recent_name] = {"first_released": "2026-10-01"}
+        manifest["/assets/" + old_name] = {
+            "first_released": "2026-08-01", "last_referenced": "2026-09-01"
+        }
+        manifest["/assets/" + recent_name] = {
+            "first_released": "2026-08-01", "last_referenced": "2026-11-01"
+        }
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
         same = Path(temp) / "same-release"
         copy_tree(root / "dist", same)
         (same / "assets" / old_name).unlink()
         (same / "assets" / recent_name).unlink()
-        merge(root, same, "2026-10-26T12:10:00Z")
+        merge(root, same, "2026-11-26T12:10:00Z")
         assert not (root / "dist/assets" / old_name).exists(), "asset older than 30 days was not pruned"
-        assert (root / "dist/assets" / recent_name).exists(), "recent asset was pruned"
-        print("(d) PASS fake-clock pruning: old asset removed; recent asset retained")
+        assert (root / "dist/assets" / recent_name).exists(), "asset retired less than 30 days ago was pruned"
+        print("(d) PASS fake-clock pruning: retired over 30 days ago removed; recent retirement retained")
     finally:
         child.terminate()
         child.wait(timeout=5)

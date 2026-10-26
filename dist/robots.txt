@@ -1,4 +1,3 @@
 User-agent: *
 Allow: /
-
-Sitemap: https://sysmatic.co/sitemap.xml
+Sitemap: https://sysmatic.ai/sitemap.xml

@@ -1,195 +1,512 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Sysmatic helps founder-led teams replace manual operations chaos with systems audits, AI workflow sprints, and fractional systems leadership." />
-    <meta name="sysmatic-content-version" content="2026-09-06T08:48:44.577Z" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Sysmatic" />
-    <meta property="og:title" content="Sysmatic | Stop Founder Bottlenecks with Systems and AI Workflows" />
-    <meta property="og:description" content="Sysmatic helps founder-led teams replace manual operations chaos with systems audits, AI workflow sprints, and fractional systems leadership." />
-    <meta property="og:url" content="https://sysmatic.co/" />
-    <meta property="og:image" content="https://sysmatic.co/sysmatic-og.svg" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Sysmatic | Stop Founder Bottlenecks with Systems and AI Workflows" />
-    <meta name="twitter:description" content="Sysmatic helps founder-led teams replace manual operations chaos with systems audits, AI workflow sprints, and fractional systems leadership." />
-    <meta name="twitter:image" content="https://sysmatic.co/sysmatic-og.svg" />
-    <link rel="canonical" href="https://sysmatic.co/" />
-    <link rel="icon" href="/sysmatic-gear-mark.png" />
-    <title>Sysmatic | Stop Founder Bottlenecks with Systems and AI Workflows</title>
-    <style>
-      .static-document {
-        max-width: 980px;
-        margin: 0 auto;
-        padding: 40px 20px;
-        font-family:
-          IBM Plex Sans,
-          -apple-system,
-          BlinkMacSystemFont,
-          "Segoe UI",
-          sans-serif;
-        color: #111827;
-        line-height: 1.6;
-      }
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sysmatic | Stop running your company from Slack, Excel, and memory</title>
+<meta name="description" content="Sysmatic helps founder-led teams replace Slack, spreadsheet, and memory-driven operations with audited, automated systems the team owns." />
+<meta property="og:site_name" content="Sysmatic" />
+<meta property="og:title" content="Sysmatic | Stop running your company from Slack, Excel, and memory" />
+<meta property="og:description" content="Sysmatic helps founder-led teams replace Slack, spreadsheet, and memory-driven operations with audited, automated systems the team owns." />
+<meta property="og:type" content="website" />
+<link rel="canonical" href="https://sysmatic.ai/" />
+<link rel="icon" type="image/png" href="/assets/favicon.png" />
+<meta property="og:image" content="https://sysmatic.ai/og.png" />
+<script>document.documentElement.classList.add("js")</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/assets/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Sysmatic home"><img class="mark" src="/assets/sysmatic-mark.png" width="40" height="35" alt="" /> Sysmatic</a>
+    <ul id="site-nav"><li><a href="/services/">Services</a></li><li><a href="/case-studies/">Case studies</a></li><li><a href="/ideas/">Workflows</a></li><li><a href="/blog/">Insights</a></li><li><a href="/about/">About</a></li></ul>
+    <div class="nav-right">
+      <a class="btn btn-primary" href="/contact/">Tell us what's stuck <span class="arr">→</span></a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    </div>
+  </div>
+</header>
+<main id="main">
+<!-- HERO -->
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Systems maps · Automation sprints · Embedded CTO</span>
+      <h1>Stop running your company from Slack, Excel, and <em>memory.</em></h1>
+      <p class="lede">Right now you are the routing layer. Every question, handoff, and exception finds its way back to you. Sysmatic maps how work actually moves, builds the automation and dashboards, and hands the system to the team that has to run it.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary" href="/contact/">Tell us what's stuck <span class="arr">→</span></a>
+        <a class="btn btn-ghost" href="/case-studies/">See the case studies</a>
+      </div>
+      <div class="hero-meta">
+        <span>Map before you automate</span>
+        <span>Built inside your stack</span>
+        <span>Team-owned handoff</span>
+      </div>
+    </div>
 
-      .static-document h1,
-      .static-document h2 {
-        line-height: 1.05;
-      }
+    <div class="router" aria-label="Interactive demo: how work is routed before and after Sysmatic">
+      <div class="router-top">
+        <span class="router-title" id="router-title">Where work goes today</span>
+        <div class="seg" role="group" aria-label="Show routing mode">
+          <button type="button" data-mode="before" aria-pressed="true">Before</button>
+          <button type="button" data-mode="after" aria-pressed="false">After Sysmatic</button>
+        </div>
+      </div>
+      <svg id="router-svg" viewBox="0 0 560 330" role="img" aria-labelledby="router-title"></svg>
+      <div class="stats">
+        <div class="stat warn"><div class="k">Waiting on the founder</div><div class="v" id="s-founder">0</div></div>
+        <div class="stat good"><div class="k">Routed to an owner</div><div class="v" id="s-owner">0</div></div>
+      </div>
+      <ul class="log" id="log" aria-live="off"></ul>
+      <div class="router-foot">Illustrative run log. Your workflows, your owners.</div>
+    </div>
+  </div>
+</div>
 
-      .static-document a {
-        color: #254294;
-        font-weight: 700;
-      }
-    </style>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "ProfessionalService",
-        "name": "Sysmatic",
-        "url": "https://sysmatic.co/",
-        "description": "Sysmatic helps founder-led teams replace manual operations chaos with systems audits, AI workflow sprints, and fractional systems leadership.",
-        "email": "dovid@sysmatic.ai",
-        "areaServed": "United States",
-        "serviceType": [
-          "Systems audit",
-          "AI workflow automation",
-          "Fractional COO support",
-          "Fractional CTO support",
-          "Operations and technology consulting"
-        ],
-        "sameAs": ["https://www.linkedin.com/in/dovid-preil/"]
-      }
-    </script>
-    <script type="module" crossorigin src="/assets/index-Ddaeh0z-.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-uJjPrMlN.css">
-  </head>
-  <body>
-    <div id="root"><article class="static-document" aria-label="Sysmatic / static content">
-      <header>
-        <p><strong>Sysmatic</strong></p>
-        <h1>Stop running your company from Slack, Excel, and memory.</h1>
-        <p>Sysmatic replaces manual operations chaos with operating systems, automated workflows, and reliable execution your team can run without founder babysitting.</p>
-        <p><a href="/contact">Book a systems audit</a> or <a href="/ideas">see what we fix</a>.</p>
-      </header>
-      <main>
-        <section>
-          <h2>Your business is leaking time through invisible cracks.</h2>
-          <ul>
-            <li>Leads copied between tools by hand.</li>
-            <li>Client onboarding living in someone's head.</li>
-            <li>Sales, operations, and delivery using different versions of the truth.</li>
-            <li>Founders approving everything because no system owns the decision.</li>
-            <li>Automations that exist, but nobody trusts them.</li>
-            <li>Reporting that arrives too late to matter.</li>
-          </ul>
-        </section>
-        <section>
-          <h2>Services</h2>
-          <h3>Systems Audit</h3>
-          <p>Map workflows, tools, bottlenecks, ownership gaps, reporting loops, and automation opportunities. Deliverable: systems map, scorecard, prioritized roadmap, and first fixes worth making. <a href="/services/operational-audit">Read audit details</a>.</p>
-          <h3>Automation Sprint</h3>
-          <p>Take one painful recurring workflow and rebuild it properly: intake, routing, automation, documentation, reporting, and team handoff. Deliverable: working automation, SOP, owner handoff, dashboard or run log. <a href="/services/automation-sprint">Read sprint details</a>.</p>
-          <h3>Embedded CTO Partner</h3>
-          <p>Embed technical systems support inside the team to find deeper automation opportunities, build tighter integrations, and train people to use the systems. Deliverable: automation backlog, connected workflows, team training, and adoption support. <a href="/services/fractional-cto">Read CTO partner details</a>.</p>
-        </section>
-        <section>
-          <h2>What changes after Sysmatic</h2>
-          <ul>
-            <li>Work stops disappearing in Slack.</li>
-            <li>Client onboarding stops depending on memory.</li>
-            <li>Reports show up before decisions are already stale.</li>
-            <li>Founders stop approving work the system should route.</li>
-            <li>Automation becomes something the team trusts, not something everyone works around.</li>
-          </ul>
-        </section>
-        <section>
-          <h2>How we fix the mess</h2>
-          <ol>
-            <li><strong>Map:</strong> inspect the workflows, tools, owners, handoffs, and places where work gets stuck.</li>
-            <li><strong>Design:</strong> define the operating model: what enters where, who owns what, what gets automated, and what stays human.</li>
-            <li><strong>Build:</strong> implement the workflow, automation, reporting, documentation, and team handoff.</li>
-            <li><strong>Transfer:</strong> give your team a system they can actually run without founder babysitting.</li>
-          </ol>
-        </section>
-        <section>
-          <h2>Workflow examples</h2>
-          <ul>
-            <li>Lead handoff from forms, emails, referrals, and CRM records into owner assignment and next-step follow-up.</li>
-            <li>Client onboarding that creates tasks, collects assets, flags missing inputs, and keeps everyone on one source of truth.</li>
-            <li>Weekly reporting that pulls from Sheets, CRM, support data, and billing exports before decisions go stale.</li>
-            <li>Decision routing from Slack threads, meeting notes, and open questions into owners and captured answers.</li>
-            <li>Automation cleanup for existing scripts, zaps, dashboards, and automations nobody currently trusts.</li>
-          </ul>
-        </section>
-        <section>
-          <h2>Proof</h2>
-          <h3>Investor onboarding system</h3>
-          <p>Problem: onboarding was manual and founder-dependent. Fix: built intake, document assembly, status tracking, spreadsheet output, and handoff workflow. Result: 200+ investors onboarded through one repeatable document flow. <a href="/case-studies">Read case studies</a>.</p>
-          <h3>Developer time recovery</h3>
-          <p>Problem: engineers were losing focus to repeated reporting and operational data requests. Fix: rebuilt the reporting layer around live dashboards and self-serve operating visibility. Result: 10 developer hours returned every week. <a href="/case-studies">Read case studies</a>.</p>
-          <h3>Project intake cleanup</h3>
-          <p>Problem: engineering received malformed requests. Fix: added structured intake, validation, routing, and feedback before requests reached engineering. Result: bad requests were filtered before engineering touched them. <a href="/case-studies">Read case studies</a>.</p>
-        </section>
-        <section>
-          <h2>Proof visuals</h2>
-          <h3>Systems map</h3>
-          <p>An anonymized map shows where work enters, who owns the next move, what status is visible, and which exceptions still need a human.</p>
-          <h3>Automation run log</h3>
-          <p>A plain run log shows what fired, what changed, who was notified, and where approval is required.</p>
-          <h3>SOP handoff</h3>
-          <p>The workflow does not count as installed until the team has a usable operating note, owner, trigger, checklist, and escalation rule.</p>
-        </section>
-        <section>
-          <h2>Anonymized client feedback</h2>
-          <blockquote>We stopped asking engineering for the same report every week.</blockquote>
-          <blockquote>The intake step started rejecting bad requests before they reached the developer queue.</blockquote>
-          <blockquote>The founder no longer had to remember which investor document came next.</blockquote>
-        </section>
-        <section>
-          <h2>Where AI belongs</h2>
-          <p>AI is used only when there is a workflow, a source of truth, and a named human owner. It can classify, summarize, draft, flag, and assemble evidence; humans still approve outcomes and own exceptions.</p>
-          <ul>
-            <li>AI-assisted intake classification with human approval.</li>
-            <li>Slack-to-task decision extraction.</li>
-            <li>Meeting notes routed into CRM and project systems.</li>
-            <li>Auto-generated weekly operations summaries.</li>
-            <li>Client onboarding document review.</li>
-            <li>Knowledge-base cleanup and retrieval with source links.</li>
-          </ul>
-          <h3>Tooling examples</h3>
-          <ul>
-            <li>OpenAI API for extraction, drafting, and classification.</li>
-            <li>Zapier, Make, or n8n for lightweight workflow glue.</li>
-            <li>Cloudflare Workers for durable routing and enforcement.</li>
-            <li>Slack, Gmail, CRMs, Asana, Jira, Sheets, and support tools as work surfaces.</li>
-            <li>Postgres, Supabase, Metabase, or existing databases for reporting truth.</li>
-            <li>LangChain or LlamaIndex when retrieval and tool-use orchestration are justified.</li>
-          </ul>
-        </section>
-        <section>
-          <h2>Who Sysmatic is for</h2>
-          <ul>
-            <li>The founder is still approving too many routine decisions.</li>
-            <li>Important work lives in Slack threads and memory.</li>
-            <li>Reporting exists, but nobody trusts it.</li>
-            <li>Ops, sales, and delivery are drifting apart.</li>
-            <li>You need systems leadership before hiring a full-time COO or CTO.</li>
-          </ul>
-          <h2>Not a fit if</h2>
-          <ul>
-            <li>You want random Zapier hacks without process cleanup.</li>
-            <li>Nobody internally will own the system after launch.</li>
-            <li>You want AI theater instead of operational discipline.</li>
-          </ul>
-        </section>
-        <section>
-          <h2>Questions before the audit</h2>
-          <p>The audit starts by mapping how work moves, where it gets stuck, who owns decisions, which tools are trusted, and which workflows are worth automating first. AI is used for classification, drafting, checking, summarizing, routing, and evidence assembly only when there is a clear owner.</p>
-          <p><a href="/contact">Book a systems audit</a>.</p>
-        </section>
-      </main>
-    </article></div>
-  </body>
+<!-- THE LEAK -->
+<section id="problem">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div>
+        <span class="eyebrow">The leak</span>
+        <h2 style="margin-top:20px">Your people aren't the problem. <em>The missing system is.</em></h2>
+      </div>
+      <p>Ownership is unclear, nobody trusts the tools, handoffs are weak, and reporting is manual. So every decision routes back to the founder by default, and the company moves at the speed of one inbox.</p>
+    </div>
+    <div class="leaks rv">
+      <div class="leak"><span class="n">01</span><h3>Work lives in Slack</h3><p>Requests get asked, answered, and lost in threads nobody revisits.</p></div>
+      <div class="leak"><span class="n">02</span><h3>Sheets hold a second truth</h3><p>The CRM says one thing. The spreadsheet everyone actually uses says another.</p></div>
+      <div class="leak"><span class="n">03</span><h3>Follow-up runs on memory</h3><p>Leads and clients get a next step only when someone remembers.</p></div>
+      <div class="leak"><span class="n">04</span><h3>Reports arrive late</h3><p>By the time the numbers show up, the decision has already been made.</p></div>
+      <div class="leak"><span class="n">05</span><h3>Automations nobody trusts</h3><p>Old zaps and scripts break quietly, so the team works around them.</p></div>
+    </div>
+    <p class="pull rv">The goal isn't a prettier process diagram. It's a company that stops using the founder's memory as its routing layer.</p>
+  </div>
+</section>
+
+<!-- METHOD -->
+<section class="method" id="method">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div>
+        <span class="eyebrow">How it works</span>
+        <h2 style="margin-top:20px">Diagnose first. <em>Then</em> automate.</h2>
+      </div>
+      <p>Most automation shops build whatever you ask for. Automate a broken process and you get the same mess, only faster. We start with the operating model and build the automation on top of it.</p>
+    </div>
+    <div class="steps rv">
+      <div class="step"><span class="n">01</span><h3>Map the mess</h3><p>We trace your workflows, tools, handoffs, reporting, and the points where decisions get stuck.</p><div class="out">Systems map</div></div>
+      <div class="step"><span class="n">02</span><h3>Decide</h3><p>We define what should happen, who owns each step, and where automation actually belongs.</p><div class="out">Owner rules</div></div>
+      <div class="step"><span class="n">03</span><h3>Build</h3><p>We install workflows, dashboards, integrations, and SOPs inside the stack you already use.</p><div class="out">Run logs + dashboards</div></div>
+      <div class="step"><span class="n">04</span><h3>Hand off</h3><p>Your team gets documentation, training, and a named owner. A workflow isn't installed until that's done.</p><div class="out">SOPs your team runs</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- WORKFLOWS -->
+<section id="workflows">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div>
+        <span class="eyebrow">Workflows</span>
+        <h2 style="margin-top:20px">The recurring mess, <em>turned into systems.</em></h2>
+      </div>
+      <p>The useful work is rarely magic. It's routing, drafting, checking, and reporting, plus updating the system of record before the work disappears.</p>
+    </div>
+    <div class="wf rv">
+      <div class="wf-row head"><span>Workflow</span><span>Comes in from</span><span>The system</span><span>You get</span></div>
+      <div class="wf-row"><h3>Lead handoff</h3><span class="c in">Forms, emails, referrals, and CRM records</span><span class="c do">Enriches, scores, assigns, and drafts the follow-up</span><span class="r">Every qualified lead has an owner and a next step</span></div>
+      <div class="wf-row"><h3>Client onboarding</h3><span class="c in">Signed deal, kickoff notes, requirements</span><span class="c do">Creates tasks, collects assets, flags missing inputs</span><span class="r">The team starts from one source of truth</span></div>
+      <div class="wf-row"><h3>Weekly reporting</h3><span class="c in">Sheets, CRM, support data, billing exports</span><span class="c do">Pulls, cleans, summarizes, and explains what moved</span><span class="r">A weekly readout nobody had to request</span></div>
+    </div>
+    <a class="more-link rv" href="/ideas/">See all 15 workflows in the library →</a>
+  </div>
+</section>
+
+<!-- PROOF -->
+<section id="proof">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div>
+        <span class="eyebrow">Proof</span>
+        <h2 style="margin-top:20px">Real systems work <em>leaves receipts.</em></h2>
+      </div>
+      <p>The names matter less than the mechanism. In each case, an interruption that kept landing on a founder or developer became a workflow the system owns. Client feedback is anonymized.</p>
+    </div>
+    <div class="cases">
+      <article class="case rv">
+        <span class="tag">Investor operations</span>
+        <div class="big">200+</div>
+        <div class="what">investors onboarded through one repeatable document flow</div>
+        <dl>
+          <div><dt>Before</dt><dd>Manual, email-heavy onboarding that depended on the founder.</dd></div>
+          <div><dt>Built</dt><dd>Intake, document assembly, status tracking, spreadsheet output, and handoff.</dd></div>
+        </dl>
+        <blockquote>“The founder no longer had to remember which investor document came next.”</blockquote>
+        <a class="more" href="/case-studies/automating-investor-document-flows/">Read the case →</a>
+      </article>
+      <article class="case rv">
+        <span class="tag">Reporting rebuild</span>
+        <div class="big">10 <small>hrs / week</small></div>
+        <div class="what">of developer time returned</div>
+        <dl>
+          <div><dt>Before</dt><dd>Engineers kept losing focus to repeat reporting and data requests.</dd></div>
+          <div><dt>Built</dt><dd>A reporting layer of live dashboards the business could serve itself from.</dd></div>
+        </dl>
+        <blockquote>“We stopped asking engineering for the same report every week.”</blockquote>
+        <a class="more" href="/case-studies/rebuilding-reporting-to-free-developer-time/">Read the case →</a>
+      </article>
+      <article class="case rv">
+        <span class="tag">Project intake</span>
+        <div class="big word">Stopped at the door</div>
+        <div class="what">bad requests filtered before engineering touched them</div>
+        <dl>
+          <div><dt>Before</dt><dd>Engineering got malformed requests and had to chase basic details.</dd></div>
+          <div><dt>Built</dt><dd>Structured intake with validation, routing, and feedback to the requester.</dd></div>
+        </dl>
+        <blockquote>“The intake step started rejecting bad requests before they reached the developer queue.”</blockquote>
+        <a class="more" href="/case-studies/cloudflare-workers-asana-intake/">Read the case →</a>
+      </article>
+    </div><div style="margin-top:56px"><span class="eyebrow">More case studies</span><div class="grid-2" style="margin-top:24px"><a class="card rv" href="/case-studies/investor-reports-and-document-review/"><span class="tag">Investor reporting</span><h3>Quarterly investor reports that get checked before anyone writes a draft</h3><p>A real estate investment company for small investors (Sysmatic&#x27;s own proving ground)</p><span class="go">Read the case →</span></a><a class="card rv" href="/case-studies/retailer-order-portal/"><span class="tag">Order operations</span><h3>A retailer order portal where an approval on the board creates the invoice</h3><p>A consumer services company that sells through a network of retailers</p><span class="go">Read the case →</span></a><a class="card rv" href="/case-studies/ar-follow-up/"><span class="tag">Finance operations</span><h3>Accounts receivable follow-up that notices when nobody has asked for payment</h3><p>A consumer services company&#x27;s B2B billing team</p><span class="go">Read the case →</span></a></div><a class="more-link" href="/case-studies/">All 7 case studies →</a></div>
+  </div>
+</section>
+
+
+<section id="ai">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div>
+        <span class="eyebrow">Where AI belongs</span>
+        <h2 style="margin-top:20px">AI does the legwork. <em>A person owns the call.</em></h2>
+      </div>
+      <p>We attach AI to a workflow, a standard, a source of truth, and a human owner. You keep the speed, and accountability stays with a named person.</p>
+    </div>
+    <div class="rules rv">
+      <div class="rule"><span class="k">AI is allowed to</span><ul><li>Classify</li><li>Summarize</li><li>Draft</li><li>Flag</li></ul></div>
+      <div class="rule"><span class="k">A named person owns</span><ul><li>The decision</li><li>The exception path</li><li>The system of record</li></ul></div>
+    </div>
+    <div class="uses rv">
+      <div class="use"><h3>Intake classification</h3><p>Sort requests, catch missing information, route the owner, and show the evidence before anyone approves.</p></div>
+      <div class="use"><h3>Slack-to-task extraction</h3><p>Pull owners, decisions, deadlines, and open questions out of threads before they vanish.</p></div>
+      <div class="use"><h3>Meetings into CRM</h3><p>Draft CRM updates, tasks, risks, and recaps from call transcripts for review.</p></div>
+      <div class="use"><h3>Weekly ops summaries</h3><p>A first-pass readout from CRM, Sheets, support, billing, and delivery data.</p></div>
+      <div class="use"><h3>Onboarding doc review</h3><p>Check submitted files against requirements and tell the team what's still missing.</p></div>
+      <div class="use"><h3>Knowledge cleanup</h3><p>Scattered docs become internal answers with source links and standards a person owns.</p></div>
+    </div>
+    <div class="stack rv">
+      <span class="k">Wired into</span>
+      <span class="chip">Slack</span><span class="chip">Gmail</span><span class="chip">CRMs</span><span class="chip">Asana</span><span class="chip">Jira</span><span class="chip">Sheets</span><span class="chip">Zapier · Make · n8n</span><span class="chip">Cloudflare Workers</span><span class="chip">OpenAI API</span><span class="chip">Postgres · Supabase · Metabase</span>
+    </div>
+  </div>
+</section>
+
+<!-- SERVICES -->
+<section id="services">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div>
+        <span class="eyebrow">Services</span>
+        <h2 style="margin-top:20px">Three ways <em>to start.</em></h2>
+      </div>
+      <p>Diagnose the mess, fix one workflow, or keep senior systems leadership in the seat. Most teams start with the Systems Map, ship one workflow that matters, and keep improving from there.</p>
+    </div>
+    <div class="svc rv">
+      <div class="svc-card lead">
+        <div class="when"><span>01 · 2–4 weeks</span><b>From $6,000</b></div>
+        <h3>Systems <em>Map</em></h3>
+        <p>We map workflows, tools, bottlenecks, ownership gaps, reporting loops, and where automation will pay off first.</p>
+        <p class="best"><b>You leave with</b> a clear read on what's broken, what to automate, and whether the next move is a sprint, ongoing support, or nothing at all.</p>
+        <a class="btn btn-primary" href="/services/operational-audit/">Systems Map details <span class="arr">→</span></a>
+      </div>
+      <div class="svc-card">
+        <div class="when"><span>02 · 2–6 weeks</span></div>
+        <h3>Automation Sprint</h3>
+        <p>We take one painful recurring workflow and rebuild it properly: intake, routing, automation, documentation, reporting, and team handoff.</p>
+        <p class="best"><b>You leave with</b> one workflow that stops coming back to you, plus the SOP and owner to keep it running.</p>
+        <a class="btn btn-ghost" href="/services/automation-sprint/">Sprint details <span class="arr">→</span></a>
+      </div>
+      <div class="svc-card">
+        <div class="when"><span>03 · Monthly</span></div>
+        <h3>Embedded CTO Partner</h3>
+        <p>We embed with your team to find deeper automation, build tighter integrations, and train people on the systems.</p>
+        <p class="best"><b>Best when</b> you need systems leadership before you're ready to hire a full-time COO or CTO.</p>
+        <a class="btn btn-ghost" href="/services/fractional-cto/">Partner details <span class="arr">→</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FIT -->
+<section id="fit">
+  <div class="wrap">
+    <div class="sec-head rv" style="margin-bottom:48px">
+      <div>
+        <span class="eyebrow">Fit</span>
+        <h2 style="margin-top:20px">Built for founder-led teams.</h2>
+      </div>
+    </div>
+    <div class="fit rv">
+      <div class="fit-col">
+        <h3>A good fit if</h3>
+        <ul>
+          <li>You're still approving too many routine decisions.</li>
+          <li>Important work lives in Slack threads and people's heads.</li>
+          <li>Reporting exists, but nobody trusts it.</li>
+          <li>Ops, sales, and delivery are drifting apart.</li>
+          <li>You need systems leadership before a full-time COO or CTO.</li>
+        </ul>
+      </div>
+      <div class="fit-col no">
+        <h3>Not a fit if</h3>
+        <ul>
+          <li>You want quick Zapier hacks without fixing the process.</li>
+          <li>Nobody on your team will own the system after launch.</li>
+          <li>You want AI for show, not operational discipline.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq">
+  <div class="wrap faq-grid">
+    <div class="rv">
+      <span class="eyebrow">FAQ</span>
+      <h2 style="margin-top:20px">Before the first call.</h2>
+    </div>
+    <div class="faq rv">
+      <details open><summary>What does a Systems Map involve?</summary><p>We map how work actually moves, where it gets stuck, who owns each decision, which tools people trust, and which workflows are worth automating first.</p></details>
+      <details><summary>How much does the Systems Map cost?</summary><p>The Systems Map starts at $6,000. A narrow problem can start with a smaller advisory engagement. When people, tools, data, and delivery are tangled together, the Systems Map gets larger.</p></details>
+      <details><summary>What tools do you work with?</summary><p>CRMs, Slack, Gmail, Google Workspace, Sheets, Asana, Jira, Cloudflare Workers, internal databases, dashboards, support tools, and the custom scripts already holding the business together.</p></details>
+      <details><summary>Where does AI belong?</summary><p>Wherever it can classify, draft, check, summarize, route, or assemble evidence for a clear owner. It shouldn't replace accountability or hide a broken process.</p></details>
+      <details><summary>Who owns the system after launch?</summary><p>A named person on your team. We build the workflow, document it, train the people using it, and keep improving it if you stay on for ongoing support.</p></details>
+    </div>
+  </div>
+</section>
+
+
+
+<section class="cta">
+  <div class="wrap">
+    <h2 class="rv">Bring us the workflow that keeps bouncing back to you.</h2>
+    <div class="row rv">
+      <p>We'll tell you what's broken and what should be automated. Then we'll say which you need: a Systems Map, a sprint, ongoing support, or nothing from us at all. Sending the form is free and commits you to nothing. Paid work starts only when you agree to it.</p>
+      <div>
+        <a class="btn btn-primary" href="/contact/">Tell us what's stuck <span class="arr">→</span></a>
+        <a class="mail" href="mailto:dovid@sysmatic.ai">dovid@sysmatic.ai</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer>
+  <div class="wrap foot-grid">
+    <div>
+      <a class="brand" href="/"><span class="tile"><img class="mark" src="/assets/sysmatic-mark.png" width="40" height="35" alt="" /></span> Sysmatic</a>
+      <p class="foot-slogan">Your systems. <b>Automated.</b></p>
+      <p class="foot-tag">Systems maps, automation sprints, and embedded systems leadership for founder-led teams.</p>
+    </div>
+    <nav aria-label="Services"><b>Services</b><a href="/services/operational-audit/">Systems Map</a><a href="/services/automation-sprint/">Automation Sprint</a><a href="/services/fractional-cto/">Embedded CTO Partner</a><a href="/services/coaching/">Founder Operations Coaching</a><a href="/services/fractional-coo/">Fractional COO</a><a href="/services/fractional-systems-partner/">Embedded Systems Partner</a></nav>
+    <nav aria-label="Proof"><b>Proof</b><a href="/case-studies/">Case studies</a><a href="/ideas/">Workflow library</a><a href="/blog/">Insights</a><a href="/resources/founder-ops-checklist/">Self-audit checklist</a></nav>
+    <nav aria-label="Company"><b>Company</b><a href="/about/">About</a><a href="/contact/">Contact</a><a href="mailto:dovid@sysmatic.ai">dovid@sysmatic.ai</a><a href="https://www.linkedin.com/in/dovid-preil/" rel="noopener">LinkedIn</a></nav>
+  </div>
+</footer>
+<script src="/assets/site.js" defer></script>
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("router-svg");
+  const logEl = document.getElementById("log");
+  const sF = document.getElementById("s-founder");
+  const sO = document.getElementById("s-owner");
+  const title = document.getElementById("router-title");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const C = { text: "#eef3fa", muted: "#9fb0c8", line: "#2f4466", sig: "#f25f4c", ok: "#36c2b4", bg: "#1f3049" };
+  const sources = ["Slack", "Gmail", "Forms", "Sheets", "CRM"].map((name, i) => ({ name, x: 70, y: 45 + i * 60 }));
+  const owners = ["Sales", "Delivery", "Finance", "Ops"].map((name, i) => ({ name, x: 492, y: 42 + i * 62 }));
+  const founderBefore = { x: 470, y: 165 };
+  const founderAfter = { x: 492, y: 292 };
+  const hub = { x: 285, y: 165 };
+
+  const events = [
+    { s: 0, o: 0, b: "“who's following up with the new lead?”", a: "lead mention → owner assigned", },
+    { s: 2, o: 0, b: "new inbound lead, no owner", a: "lead scored → follow-up drafted" },
+    { s: 1, o: 1, b: "“contract signed — what happens next?”", a: "deal signed → onboarding tasks created" },
+    { s: 3, o: 3, b: "“are these numbers current?”", a: "weekly readout generated" },
+    { s: 4, o: 0, b: "deal stage stale for 21 days", a: "stale date flagged" },
+    { s: 1, o: 1, b: "“client sent docs, are they complete?”", a: "docs checked · 2 items missing" },
+    { s: 0, o: 2, b: "“can we refund this client?”", a: "refund request → approval queued" },
+    { s: 2, o: 3, b: "bug report with no repro steps", a: "intake rejected · requester asked for details" },
+    { s: 0, x: true, b: "“should we take this custom deal?”", a: "pricing exception → escalated" },
+  ];
+
+  const el = (tag, attrs, parent = svg) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    parent.appendChild(n);
+    return n;
+  };
+  // keep diagram text at least 12.5px on screen, however small the SVG renders;
+  // redrawn when the rendered width changes enough to matter
+  let px = 1, gBefore, gAfter, gTokens, pathsBefore, pathsIn, pathsOut, pathEx, queueText, queueStack;
+  const F = base => Math.max(base, 12.6 / px);
+  const curve = (a, b) => {
+    const mx = (a.x + b.x) / 2;
+    return `M${a.x + 34},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x - 36},${b.y}`;
+  };
+  const node = (p, label, opts = {}, parent = svg) => {
+    const fs = F(opts.fs || 11);
+    const w = Math.max(opts.w || 68, label.length * fs * 0.6 + 16), h = Math.max(opts.h || 26, fs + 12);
+    const g = el("g", {}, parent);
+    el("rect", { x: p.x - w / 2, y: p.y - h / 2, width: w, height: h, rx: 2, fill: opts.fill || C.bg, stroke: opts.stroke || C.line }, g);
+    const t = el("text", { x: p.x, y: p.y + fs * 0.35, "text-anchor": "middle", fill: opts.color || C.text, "font-family": "IBM Plex Mono, monospace", "font-size": fs }, g);
+    t.textContent = label;
+    return { g, t, w, h };
+  };
+
+  const draw = () => {
+    px = svg.getBoundingClientRect().width / 560 || 1;
+    svg.innerHTML = "";
+    svg.setAttribute("viewBox", F(9) > 9 ? "0 0 560 348" : "0 0 560 330");
+    gBefore = el("g", {});
+    gAfter = el("g", {});
+    gTokens = el("g", {});
+    pathsBefore = sources.map(s => el("path", { d: curve(s, founderBefore), fill: "none", stroke: C.line, "stroke-width": 1.2 }, gBefore));
+    pathsIn = sources.map(s => el("path", { d: curve(s, { x: hub.x - 20, y: hub.y }), fill: "none", stroke: C.line, "stroke-width": 1.2 }, gAfter));
+    pathsOut = owners.map(o => el("path", { d: curve({ x: hub.x + 30, y: hub.y }, o), fill: "none", stroke: C.line, "stroke-width": 1.2 }, gAfter));
+    pathEx = el("path", { d: curve({ x: hub.x + 30, y: hub.y }, founderAfter), fill: "none", stroke: C.line, "stroke-width": 1.2, "stroke-dasharray": "3 4" }, gAfter);
+
+    sources.forEach(s => node(s, s.name));
+
+    // before: founder node + queue
+    node(founderBefore, "FOUNDER", { w: 92, h: 40, stroke: C.sig, color: C.sig, fs: 12 }, gBefore);
+    queueText = el("text", { x: founderBefore.x, y: founderBefore.y + 42, "text-anchor": "middle", fill: C.muted, "font-family": "IBM Plex Mono, monospace", "font-size": F(10) }, gBefore);
+    queueStack = el("g", {}, gBefore);
+
+    // after: hub + owners + founder exceptions
+    const hubG = el("g", {}, gAfter);
+    const hr = Math.max(44, F(10) * 2.8), gap = Math.max(17, F(10) * 1.4);
+    el("rect", { x: hub.x - hr, y: hub.y - hr, width: 2 * hr, height: 2 * hr, rx: 3, fill: "#1a2a42", stroke: C.ok }, hubG);
+    ["CLASSIFY", "ROUTE", "LOG"].forEach((t, i) => {
+      const n = el("text", { x: hub.x, y: hub.y + (i - 1) * gap + F(10) * 0.35, "text-anchor": "middle", fill: i === 1 ? C.text : C.muted, "font-family": "IBM Plex Mono, monospace", "font-size": F(10) }, hubG);
+      n.textContent = t;
+    });
+    const hubLabel = el("text", { x: hub.x, y: hub.y + hr + 4 + F(9.5), "text-anchor": "middle", fill: C.ok, "font-family": "IBM Plex Mono, monospace", "font-size": F(9.5), "letter-spacing": 1 }, hubG);
+    hubLabel.textContent = "SYSMATIC LAYER";
+    owners.map(o => node(o, o.name, { stroke: "#2b6f6a" }, gAfter));
+    const fa = node(founderAfter, "Founder", { stroke: C.sig, color: C.sig }, gAfter);
+    const exW = 15 * F(9) * 0.6;
+    const exLabel = el("text", { x: Math.min(founderAfter.x, 556 - exW / 2), y: founderAfter.y + fa.h / 2 + 2 + F(9), "text-anchor": "middle", fill: C.muted, "font-family": "IBM Plex Mono, monospace", "font-size": F(9) }, gAfter);
+    exLabel.textContent = "exceptions only";
+  };
+  draw();
+  let lastW = svg.getBoundingClientRect().width;
+  addEventListener("resize", () => {
+    const w = svg.getBoundingClientRect().width;
+    if (!w || Math.abs(w - lastW) < 24) return;
+    lastW = w;
+    draw();
+    gBefore.style.display = mode === "before" ? "" : "none";
+    gAfter.style.display = mode === "after" ? "" : "none";
+    renderQueue();
+  });
+
+  let mode = "before";
+  let queue = 0, routed = 0, clock = 9 * 60 + 2, evIdx = 0, touched = false;
+
+  const fmt = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const log = (src, msg, cls, dest) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="t">${fmt(clock)}</span><span class="d ${cls}">${dest.toLowerCase()}</span>${src.toLowerCase()} · ${msg}`;
+    logEl.prepend(li);
+    while (logEl.children.length > 5) logEl.lastChild.remove();
+  };
+  const renderQueue = () => {
+    sF.textContent = queue;
+    sO.textContent = routed;
+    queueText.textContent = queue ? `${queue} waiting` : "inbox clear";
+    queueStack.innerHTML = "";
+    for (let i = 0; i < Math.min(queue, 12); i++) {
+      el("rect", { x: founderBefore.x - 44 + (i % 6) * 15, y: founderBefore.y - 36 - Math.floor(i / 6) * 9, width: 11, height: 5, fill: C.sig, opacity: 0.85 }, queueStack);
+    }
+  };
+  const setMode = m => {
+    mode = m;
+    gBefore.style.display = m === "before" ? "" : "none";
+    gAfter.style.display = m === "after" ? "" : "none";
+    gTokens.innerHTML = "";
+    document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+    title.textContent = m === "before" ? "Where work goes today" : "Where work goes after";
+    if (m === "after") queue = 0;
+    const li = document.createElement("li");
+    li.className = "sep";
+    li.textContent = m === "after" ? "── sysmatic layer installed: classify, route, log ──" : "── back to founder-as-router ──";
+    logEl.prepend(li);
+    renderQueue();
+  };
+
+  const along = (paths, color, done) => {
+    const dot = el("circle", { r: 4, fill: color }, gTokens);
+    const lens = paths.map(p => p.getTotalLength());
+    const total = lens.reduce((a, b) => a + b, 0);
+    const dur = 1500 + Math.random() * 400;
+    const myMode = mode;
+    const t0 = performance.now();
+    const step = now => {
+      if (mode !== myMode) return dot.remove();
+      let d = Math.min(1, (now - t0) / dur) * total, i = 0;
+      while (i < lens.length - 1 && d > lens[i]) { d -= lens[i]; i++; }
+      const pt = paths[i].getPointAtLength(Math.min(d, lens[i]));
+      dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y);
+      if (now - t0 < dur) requestAnimationFrame(step); else { dot.remove(); done(); }
+    };
+    requestAnimationFrame(step);
+  };
+
+  const fire = () => {
+    const ev = events[evIdx++ % events.length];
+    const src = sources[ev.s].name;
+    clock += 3 + Math.floor(Math.random() * 9);
+    if (mode === "before") {
+      const finish = () => { queue++; renderQueue(); log(src, ev.b, "to-f", "founder"); };
+      reduce ? finish() : along([pathsBefore[ev.s]], C.sig, finish);
+    } else if (ev.x) {
+      const finish = () => { log(src, ev.a, "to-f", "founder"); };
+      reduce ? finish() : along([pathsIn[ev.s], pathEx], C.sig, finish);
+    } else {
+      const finish = () => { routed++; renderQueue(); log(src, ev.a, "to-o", owners[ev.o].name); };
+      reduce ? finish() : along([pathsIn[ev.s], pathsOut[ev.o]], C.ok, finish);
+    }
+  };
+
+  document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+    touched = true;
+    if (b.dataset.mode !== mode) setMode(b.dataset.mode);
+  }));
+
+  setMode("before");
+  logEl.innerHTML = "<li class=\"sep\">── watching: slack, gmail, forms, sheets, crm ──</li>";
+  if (reduce) {
+    for (let i = 0; i < 6; i++) fire();
+    // with reduced motion, mode switches show a fresh static sample
+    document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+      logEl.innerHTML = ""; for (let i = 0; i < 6; i++) fire();
+    }));
+  } else {
+    // the founder clears one item slower than items arrive, so the queue grows
+    setInterval(fire, 900);
+    setInterval(() => { if (mode === "before" && queue > 0) { queue--; renderQueue(); } }, 2600);
+    setTimeout(() => { if (!touched) setMode("after"); }, 9000);
+  }
+
+})();
+</script>
+</body>
 </html>

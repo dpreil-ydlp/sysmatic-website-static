@@ -62,7 +62,7 @@ async function resolveFile(requestUrl) {
   const directoryIndex = path.join(candidate, "index.html");
   if (await exists(directoryIndex)) return directoryIndex;
 
-  return path.join(root, "index.html");
+  return null;
 }
 
 function readBody(request) {
@@ -344,14 +344,19 @@ createServer(async (request, response) => {
     return;
   }
 
-  const file = await resolveFile(request.url || "/");
-  if (!file) {
+  const apiFallback = pathname === "/api/audit-requests" && request.method !== "POST"
+    ? path.join(root, "index.html")
+    : null;
+  const file = apiFallback || await resolveFile(request.url || "/");
+  const notFoundFile = path.join(root, "404.html");
+  const responseFile = file || (await exists(notFoundFile) ? notFoundFile : null);
+  if (!responseFile) {
     response.writeHead(404);
     response.end("Not found");
     return;
   }
 
-  const ext = path.extname(file);
+  const ext = path.extname(responseFile);
   const headers = {
     "content-type": contentTypes[ext] || "application/octet-stream",
     "cache-control":
@@ -362,8 +367,8 @@ createServer(async (request, response) => {
     headers.expires = "0";
     headers["x-sysmatic-content"] = "deep-homepage-v4";
   }
-  response.writeHead(200, headers);
-  createReadStream(file).pipe(response);
+  response.writeHead(file ? 200 : 404, headers);
+  createReadStream(responseFile).pipe(response);
 }).listen(port, host, () => {
   console.log(`Serving dist at http://${host}:${port}/`);
 });

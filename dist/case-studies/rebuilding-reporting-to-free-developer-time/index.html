@@ -1,102 +1,185 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="How a reporting rebuild returned 10 developer hours a week by replacing recurring custom report requests." />
-    <meta name="sysmatic-content-version" content="2026-09-06T08:48:44.577Z" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Sysmatic" />
-    <meta property="og:title" content="Reporting Rebuild Case Study | Sysmatic" />
-    <meta property="og:description" content="How a reporting rebuild returned 10 developer hours a week by replacing recurring custom report requests." />
-    <meta property="og:url" content="https://sysmatic.co/case-studies/rebuilding-reporting-to-free-developer-time" />
-    <meta property="og:image" content="https://sysmatic.co/sysmatic-og.svg" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Reporting Rebuild Case Study | Sysmatic" />
-    <meta name="twitter:description" content="How a reporting rebuild returned 10 developer hours a week by replacing recurring custom report requests." />
-    <meta name="twitter:image" content="https://sysmatic.co/sysmatic-og.svg" />
-    <link rel="canonical" href="https://sysmatic.co/case-studies/rebuilding-reporting-to-free-developer-time" />
-    <link rel="icon" href="/sysmatic-gear-mark.png" />
-    <title>Reporting Rebuild Case Study | Sysmatic</title>
-    <style>
-      .static-document {
-        max-width: 980px;
-        margin: 0 auto;
-        padding: 40px 20px;
-        font-family:
-          IBM Plex Sans,
-          -apple-system,
-          BlinkMacSystemFont,
-          "Segoe UI",
-          sans-serif;
-        color: #111827;
-        line-height: 1.6;
-      }
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Is engineering still building the same report every week? | Sysmatic Case Studies</title>
+<meta name="description" content="Live team and individual dashboards answer routine questions without a request." />
+<meta property="og:site_name" content="Sysmatic" />
+<meta property="og:title" content="Is engineering still building the same report every week? | Sysmatic Case Studies" />
+<meta property="og:description" content="Live team and individual dashboards answer routine questions without a request." />
+<meta property="og:type" content="website" />
+<link rel="canonical" href="https://sysmatic.ai/case-studies/rebuilding-reporting-to-free-developer-time/" />
+<link rel="icon" type="image/png" href="/assets/favicon.png" />
+<meta property="og:image" content="https://sysmatic.ai/og.png" />
+<script>document.documentElement.classList.add("js")</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/assets/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Sysmatic home"><img class="mark" src="/assets/sysmatic-mark.png" width="40" height="35" alt="" /> Sysmatic</a>
+    <ul id="site-nav"><li><a href="/services/">Services</a></li><li><a href="/case-studies/" aria-current="page">Case studies</a></li><li><a href="/ideas/">Workflows</a></li><li><a href="/blog/">Insights</a></li><li><a href="/about/">About</a></li></ul>
+    <div class="nav-right">
+      <a class="btn btn-primary" href="/contact/">Tell us what's stuck <span class="arr">→</span></a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    </div>
+  </div>
+</header>
+<main id="main">
+<style>
+.case-design-hero{background:#254294;color:#fff;padding:34px 0 28px;overflow:hidden}
+.case-design-hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:34px;align-items:center}
+.case-design-hero .crumbs,.case-design-hero .crumbs a,.case-design-hero .eyebrow{color:#e2eaf4}
+.case-design-hero .crumbs{font-size:13px;margin-bottom:16px}
+.case-design-hero h1{color:#fff;font-size:clamp(40px,3.25vw,48px);line-height:1.06;letter-spacing:-.02em;margin:16px 0;max-width:none}
+.case-design-hero .case-sub{font-size:17px;line-height:1.48;color:#f0f4fa;max-width:48ch}
+.story-toggle{display:flex;flex-wrap:wrap;margin-top:22px}
+.story-toggle a{display:inline-flex;align-items:center;font:500 14px var(--sans);min-height:44px;padding:10px 15px;color:#fff;background:transparent;border:1px solid #b9c7da;text-decoration:none;cursor:pointer}
+.story-toggle a+a{border-left:0}
+.story-toggle a[aria-pressed=true]{background:#fff;color:#17243a}
+.product-visual{position:relative;min-width:0;padding:22px 28px 0 0}
+.product-back{position:absolute;top:1px;right:24px;width:min(78%,410px);min-height:112px;padding:15px 18px;border:1px solid rgba(255,255,255,.7);border-radius:9px;background:#fff;color:#33445a;opacity:.9;transform:translate(12px,-13px);font-size:13px;box-sizing:border-box}
+.product-back-head{display:flex;justify-content:space-between;gap:14px;padding-bottom:9px;border-bottom:1px solid #e8edf3}
+.product-back span{color:#586779}
+.product-back-row{display:block;padding-top:7px;color:#8491a1;font-size:12.5px}
+.product-back-row b{float:right;color:#778597;font-weight:500}
+.product-back span{color:#586779}
+.customer-card{position:relative;z-index:1;width:min(100%,500px);margin:26px 0 64px;padding:0 20px 12px;border-radius:10px;background:#fff;color:#17243a;box-shadow:0 25px 58px rgba(0,0,0,.25)}
+.customer-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 0 15px;border-bottom:1px solid #e3e8ef;color:#586779;font-size:13px}
+.customer-head h2{font:400 24px/1.15 var(--serif);color:#17243a;margin:0}
+.case-card-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #e9edf2;font-size:13.5px;line-height:1.35}
+.case-card-row b{font-weight:500;text-align:right}
+.case-card-row.highlight{margin:0 -2px;padding:12px 10px;font-weight:600;border:0;border-left:3px solid #36c2b4;background:#eafaf8;color:#145d58}
+.case-card-row.highlight.coral{border-left-color:#f25f4c;background:#fff0ec;color:#8d3327}
+.case-card-row.highlight b{font-weight:600}
+.flag-callout{position:static;display:flex;flex-direction:column;align-items:flex-start;gap:5px;margin:12px 0 8px;color:#173d46;font-size:13px;line-height:1.35;max-width:none}
+.flag-callout:before{content:"";display:block;width:2px;height:16px;margin-left:1px;background:#36c2b4;flex:none}
+.design-caption{position:static;display:block;margin-top:11px;color:#e2eaf4;font:400 12.5px/1.4 var(--sans)}
+.case-progress{padding:14px 0 8px;border-bottom:1px solid #e9edf2;font-size:12.5px;color:#42526a}
+.case-progress>div{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px}
+.case-progress b{font-weight:500}
+.case-progress-track{display:block;height:6px;background:#e4eaf2;border-radius:4px;overflow:hidden}
+.case-progress-track i{display:block;height:100%;background:#36c2b4}
+.case-chart{height:72px;display:flex;align-items:end;gap:10px;padding:10px 18px 9px;margin:8px 0 0;background:#f1f5fa;border-radius:5px}
+.case-chart i{display:block;flex:1;max-width:46px;background:#3b7fba;border-radius:3px 3px 0 0}
+.short-story{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:52px;padding:60px 28px 70px}
+.short-story[hidden]{display:none}
+.short-story h2{font:400 clamp(32px,3vw,42px)/1.1 var(--serif);color:#17243a;margin:0 0 18px}
+.short-story .story-copy p{font-size:17px;line-height:1.6;color:#35455b;max-width:64ch;margin:0 0 14px}
+.what-they-got ul{list-style:none;padding:0;margin:0}
+.what-they-got li{display:grid;grid-template-columns:22px 1fr;gap:11px;padding:13px 0;border-bottom:1px solid #d9e1ea;font-size:14px;line-height:1.5;color:#35455b}
+.what-they-got li:first-child{border-top:1px solid #d9e1ea}
+.what-they-got li>span{color:#087f74;font-size:18px;font-weight:700}
+.what-they-got b{color:#17243a;font-weight:600}
+.full-story{display:block;background:#edf2f8;padding:70px 0}
+html.js .full-story:not(.is-open){display:none}
+.case-end{background:#17243a;color:#fff;text-align:left;padding:64px 24px}
+.case-end .wrap{max-width:var(--wrap);text-align:left}
+.case-end .position{font:500 12.5px/1.5 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:#36c2b4;margin-bottom:16px}
+.case-end h2{color:#fff;font-size:clamp(36px,5vw,58px);line-height:1.08;margin:0 0 24px;max-width:none}
+.case-end .btn{background:#fff;color:#17243a;border-color:#fff}
+.case-pager{padding:32px 0 60px}
+.case-pager .pager b{color:#17243a}
+.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.case-client{margin-top:36px;padding-top:20px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+@media(max-width:760px){
+ .case-design-hero{padding:27px 0 32px}
+ .case-design-hero .wrap{display:flex;flex-direction:column;align-items:stretch;gap:24px}
+ .case-design-hero h1{font-size:clamp(38px,10.5vw,44px);line-height:1.07}
+ .case-design-hero .case-sub{font-size:16px}
+ .story-toggle a{font-size:13px;padding:9px 10px}
+ .product-visual{padding:0 0 20px}
+ .product-back{display:none}
+ .customer-card{width:100%;margin:0 0 0;padding:0 15px 12px}
+ .customer-head h2{font-size:22px}
+ .customer-head{align-items:flex-start}
+ .case-card-row{font-size:13px}
+ .flag-callout{max-width:none;color:#173d46;margin:12px 0 8px;font-size:13px}
+ .flag-callout:before{height:12px}
+ .design-caption{margin-top:11px}
+ .short-story{grid-template-columns:1fr;gap:30px;padding:46px 20px 52px}
+ .short-story h2{font-size:34px}
+ .short-story .story-copy p{font-size:16px}
+ .full-story{padding:50px 0}
+ .case-end{padding:50px 20px}
+ .case-pager{padding:24px 0 40px}
+}
+@media(prefers-reduced-motion:reduce){.case-design-hero *,#full{scroll-behavior:auto!important;transition:none!important}}
+</style>
+<section class="case-design-hero"><div class="wrap">
+  <div class="case-copy">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/case-studies/">Case studies</a><span aria-hidden="true">/</span><span>Reporting dashboard</span></nav>
+    <span class="eyebrow">Reporting dashboard</span>
+    <h1>Is engineering still building the same report every week?</h1>
+    <p class="case-sub">Live team and individual dashboards answer routine questions without a request.</p>
+    <div class="story-toggle" role="group" aria-label="Choose how much to read">
+      <a href="#short" data-story="short" aria-controls="short">The 30-second version</a>
+      <a href="#full" data-story="full" aria-controls="full">The full story</a>
+    </div>
+  </div>
+  <div class="product-visual">
+  <div class="product-back" aria-hidden="true"><div class="product-back-head"><b>Individual performance view</b><span>Live</span></div><span class="product-back-row">Team <b>Current period</b></span><span class="product-back-row">View <b>Updated</b></span></div>
+  <article class="customer-card" aria-label="Illustrative product card">
+    <header class="customer-head"><h2>Weekly team readout</h2></header>
+    <div class="case-chart" aria-label="Illustrative five-bar weekly trend"><i style="height:34%"></i><i style="height:55%"></i><i style="height:43%"></i><i style="height:74%"></i><i style="height:62%"></i></div><div class="case-card-row"><span>Reporting</span><b>Updated automatically · no request filed</b></div><div class="flag-callout">10 developer hours a week back</div><div class="case-card-row highlight teal"><span>Weekly view</span><b>Ready for the weekly readout</b></div>
+  </article>
+  <small class="design-caption">Illustration. Details are invented.</small>
+</div>
+</div></section>
+<section class="short-story wrap" id="short">
+  <div class="story-copy"><h2>The 30-second version</h2><p>Every reporting question interrupted a developer, who spent part of each week writing custom queries for the team.</p><p>Live dashboards now answer routine questions, returning 10 developer hours each week and leaving unusual questions to people.</p></div>
+  <div class="what-they-got"><h2>What they got</h2><ul><li><span aria-hidden="true">✓</span><div><b>10 hours back each week.</b> Engineering can focus on other work.</div></li><li><span aria-hidden="true">✓</span><div><b>Team and individual views.</b> People can see performance in live dashboards.</div></li><li><span aria-hidden="true">✓</span><div><b>Fewer report requests.</b> Routine questions no longer need a developer.</div></li></ul></div>
+</section>
+<section class="full-story" id="full" aria-labelledby="full-story-title" tabindex="-1">
+ <div class="wrap">
+  <h2 id="full-story-title" class="visually-hidden">The full story</h2>
+  <div class="stats-band rv"><div><div class="v">10 hrs</div><div class="k">developer time returned each week</div></div><div><div class="v">Live</div><div class="k">reporting the whole team can see</div></div><div><div class="v word">Self-serve</div><div class="k">normal questions answered without a ticket</div></div></div>
+  <div class="block rv" style="margin-top:56px;border-top:0"><div><span class="label">Before</span><h2>The problem</h2></div><div class="body"><p>Every reporting question became a developer interruption. The business had the data but no practical way to see it, so the lead developer spent part of every week writing custom queries.</p></div></div>
+  <div class="rv" style="padding:24px 0 56px"><span class="label" style="font-family:var(--mono);font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em">What we built</span>
+    <h2 style="font-size:clamp(30px,3.4vw,44px);margin:12px 0 28px">The workflow, step by step</h2>
+    <ol class="flow human"><li class=""><span class="n">01</span><b>Requests</b><span class="d">Collect the repeated report requests and the decision behind each one.</span></li><li class=""><span class="n">02</span><b>Model</b><span class="d">Clean the source data into a model the business can read.</span></li><li class=""><span class="n">03</span><b>Dashboard</b><span class="d">Live dashboards for individual and team performance.</span></li><li class="h"><span class="n">04</span><b>Readout</b><span class="d">A weekly view leadership uses without asking for it.</span></li><li class=""><span class="n">05</span><b>Exceptions</b><span class="d">Only unusual questions reach engineering.</span></li></ol>
+    <p class="flow-legend"><b>●</b> a person decides at this step</p>
+  </div>
+  <div class="block rv"><div><span class="label">Controls</span><h2>Where people stay in charge</h2></div><ul class="ticks ok"><li>Dashboards answer the repeated questions. New questions still go to a person.</li><li>Individual and team views built from the same data model.</li><li>Nontechnical users can answer normal questions without filing a request.</li></ul></div>
+  <div class="block rv"><div><span class="label">Result</span><h2>What changed</h2></div><div class="body"><p>Engineering got focus time back, leadership got faster visibility, and reporting became an operating asset instead of a queue of interruptions.</p><ul class="ticks"><li>10 developer hours returned each week</li><li>Real-time reporting visibility for the whole team</li><li>Individual and team performance tracking</li><li>Custom query requests stopped interrupting the lead developer</li></ul></div></div>
+  <div class="block rv"><div><span class="label">Artifact</span><h2>The shape of the work</h2><p class="body" style="margin-top:14px;font-size:16px">An anonymized example of the run surface. Entries are illustrative.</p></div>
+    <div class="artifact"><div class="top"><span>Reporting layer</span><em>● sample run</em></div><ol><li><span class="s ">source</span><span>operational data → clean model</span></li><li><span class="s ok">refresh</span><span>dashboards updated</span></li><li><span class="s ok">view</span><span>team performance · individual performance</span></li><li><span class="s ok">readout</span><span>weekly view ready, no request filed</span></li><li><span class="s hold">exception</span><span>new question → engineering</span></li></ol><div class="foot">Illustrative. Names and amounts removed.</div></div></div>
+  <blockquote class="case-quote rv">“We stopped asking engineering for the same report every week.”<cite>Anonymized client feedback</cite></blockquote>
+  <div class="block rv"><div><span class="label">Built with</span><h2>The stack</h2></div><p class="body">Dashboards, Database, Data model</p></div>
+  <p class="case-client">A company with an in-house engineering team</p>
+ </div>
+</section>
+<section class="case-end"><div class="wrap">
+  <p class="position">We build systems that take repetitive work off your plate.</p>
+  <h2>Got something like this landing on you?</h2>
+  <a class="btn btn-primary" href="/contact/">Tell us what's stuck <span class="arr">→</span></a>
+</div></section>
+<div class="wrap case-pager"><nav class="pager rv" aria-label="More case studies">
+  <a href="/case-studies/newsletter-workflow/"><span class="k">← Previous</span><b>A newsletter app that runs from topic idea to email campaign on one board</b></a>
+  <a class="next" href="/case-studies/automating-investor-document-flows/"><span class="k">Next →</span><b>An investor document flow that onboarded 200+ investors before portals did it well</b></a>
+</nav></div>
 
-      .static-document h1,
-      .static-document h2 {
-        line-height: 1.05;
-      }
-
-      .static-document a {
-        color: #254294;
-        font-weight: 700;
-      }
-    </style>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "ProfessionalService",
-        "name": "Sysmatic",
-        "url": "https://sysmatic.co/",
-        "description": "Sysmatic helps founder-led teams replace manual operations chaos with systems audits, AI workflow sprints, and fractional systems leadership.",
-        "email": "dovid@sysmatic.ai",
-        "areaServed": "United States",
-        "serviceType": [
-          "Systems audit",
-          "AI workflow automation",
-          "Fractional COO support",
-          "Fractional CTO support",
-          "Operations and technology consulting"
-        ],
-        "sameAs": ["https://www.linkedin.com/in/dovid-preil/"]
-      }
-    </script>
-    <script type="module" crossorigin src="/assets/index-Ddaeh0z-.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-uJjPrMlN.css">
-  </head>
-  <body>
-    <div id="root"><article class="static-document" aria-label="Sysmatic /case-studies/rebuilding-reporting-to-free-developer-time static content">
-      <main>
-        <h1>How a reporting rebuild returned 10 developer hours a week.</h1>
-        <p>Live dashboards replaced recurring custom report requests and gave the wider team direct visibility into performance.</p>
-        <h2>The challenge</h2>
-        <p>Every reporting question became a developer interruption. The business had data, but no practical operating visibility.</p>
-        <h2>The approach</h2>
-        <ul>
-          <li>Identified repeated report requests and their real decision purpose.</li>
-          <li>Rebuilt the reporting layer around live dashboards.</li>
-          <li>Gave nontechnical users a way to answer normal questions without filing requests.</li>
-        </ul>
-        <h2>The result</h2>
-        <p>10 developer hours returned each week.</p>
-        <h2>Anonymized artifact</h2>
-        <div class="case-artifact-grid">
-          <div class="case-flow-visual" aria-label="Reporting workflow diagram">
-            <div class="case-flow-node"><span>01</span><strong>Source data</strong></div>
-            <div class="case-flow-node"><span>02</span><strong>Clean model</strong></div>
-            <div class="case-flow-node"><span>03</span><strong>Dashboard</strong></div>
-            <div class="case-flow-node"><span>04</span><strong>Weekly readout</strong></div>
-            <div class="case-flow-node"><span>05</span><strong>Exception</strong></div>
-          </div>
-          <div class="case-dashboard-visual" aria-label="Reporting dashboard excerpt">
-            <strong>10 developer hours returned each week</strong>
-            <div><span>Manual asks</span><em>-74%</em></div>
-            <div><span>Freshness</span><em>Daily</em></div>
-            <div><span>Owner</span><em>Ops</em></div>
-          </div>
-        </div>
-      </main>
-    </article></div>
-  </body>
+</main>
+<footer>
+  <div class="wrap foot-grid">
+    <div>
+      <a class="brand" href="/"><span class="tile"><img class="mark" src="/assets/sysmatic-mark.png" width="40" height="35" alt="" /></span> Sysmatic</a>
+      <p class="foot-slogan">Your systems. <b>Automated.</b></p>
+      <p class="foot-tag">Systems maps, automation sprints, and embedded systems leadership for founder-led teams.</p>
+    </div>
+    <nav aria-label="Services"><b>Services</b><a href="/services/operational-audit/">Systems Map</a><a href="/services/automation-sprint/">Automation Sprint</a><a href="/services/fractional-cto/">Embedded CTO Partner</a><a href="/services/coaching/">Founder Operations Coaching</a><a href="/services/fractional-coo/">Fractional COO</a><a href="/services/fractional-systems-partner/">Embedded Systems Partner</a></nav>
+    <nav aria-label="Proof"><b>Proof</b><a href="/case-studies/">Case studies</a><a href="/ideas/">Workflow library</a><a href="/blog/">Insights</a><a href="/resources/founder-ops-checklist/">Self-audit checklist</a></nav>
+    <nav aria-label="Company"><b>Company</b><a href="/about/">About</a><a href="/contact/">Contact</a><a href="mailto:dovid@sysmatic.ai">dovid@sysmatic.ai</a><a href="https://www.linkedin.com/in/dovid-preil/" rel="noopener">LinkedIn</a></nav>
+  </div>
+</footer>
+<script src="/assets/site.js" defer></script>
+<script>(()=>{const buttons=[...document.querySelectorAll('[data-story]')],short=document.getElementById('short'),full=document.getElementById('full');
+const set=which=>{buttons.forEach(b=>{const active=b.dataset.story===which;b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-expanded',String(active));});full.classList.toggle('is-open',which==='full');short.hidden=which==='full';if(which==='full'){full.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});full.focus({preventScroll:true});}else{short.hidden=false;short.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}};
+buttons.forEach(b=>{b.setAttribute('role','button');b.setAttribute('aria-pressed',String(b.dataset.story==='short'));b.setAttribute('aria-expanded',String(b.dataset.story==='short'));b.addEventListener('click',event=>{event.preventDefault();set(b.dataset.story);});b.addEventListener('keydown',event=>{if(event.code==='Space'){event.preventDefault();b.click();}});});})();</script>
+</body>
 </html>

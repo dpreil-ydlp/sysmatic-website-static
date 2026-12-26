@@ -4,9 +4,11 @@ import hashlib
 import json
 import os
 import re
+import select
 import shutil
 import subprocess
 import tempfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -24,6 +26,34 @@ def launch_browser(playwright):
         return playwright.chromium.launch(headless=True)
     except Exception:
         return playwright.chromium.launch(channel="chrome", headless=True)
+
+
+def read_bound_url(child, timeout=10.0):
+    deadline = time.monotonic() + timeout
+    fd = child.stdout.fileno()
+    buf = b""
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError(
+                f"Timed out after {timeout:.1f}s waiting for serve-dist.mjs to bind "
+                f"(stdout={buf.decode('utf-8', 'replace')!r})"
+            )
+        ready, _, _ = select.select([fd], [], [], remaining)
+        if not ready:
+            continue
+        chunk = os.read(fd, 4096)
+        if not chunk:
+            break
+        buf += chunk
+        text = buf.decode("utf-8", "replace")
+        match = re.search(r"Serving dist at (http://127\.0\.0\.1:\d+)/", text)
+        if match:
+            return match.group(1)
+    stderr = child.stderr.read() if child.stderr else ""
+    raise RuntimeError(
+        f"Server failed to bind: stdout={buf.decode('utf-8', 'replace')!r} stderr={stderr!r}"
+    )
 
 
 def response(url):
@@ -64,10 +94,7 @@ with tempfile.TemporaryDirectory(prefix="asset-retention-") as temp:
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
     try:
-        ready_line = child.stdout.readline()
-        match = re.search(r"Serving dist at (http://127\.0\.0\.1:\d+)/", ready_line)
-        assert match, f"Server failed to bind: stdout={ready_line!r} stderr={child.stderr.read()!r}"
-        base = match.group(1)
+        base = read_bound_url(child)
 
         old_html = (root / "dist/case-studies/index.html").read_text()
         old_css = re.search(r'<link rel="stylesheet" href="([^"]+)"', old_html)[1]

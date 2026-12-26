@@ -49,6 +49,17 @@ function respondBadRequest(response) {
   response.end("Bad request URL\n");
 }
 
+function respondFileReadError(response, error) {
+  if (response.destroyed || response.writableEnded) return;
+  if (response.headersSent) {
+    response.destroy();
+    return;
+  }
+  const code = error && error.code === "ENOENT" ? 404 : 500;
+  response.writeHead(code, { "content-type": "text/plain; charset=utf-8" });
+  response.end(code === 404 ? "Not found\n" : "Internal server error\n");
+}
+
 async function statFile(file) {
   try {
     const info = await stat(file);
@@ -400,13 +411,30 @@ const server = createServer(async (request, response) => {
     return;
   }
   if (resolved.size <= smallFileLimitBytes) {
-    const body = await readFile(resolved.file);
-    headers["content-length"] = String(body.length);
-    response.writeHead(statusCode, headers);
-    response.end(body);
+    try {
+      const body = await readFile(resolved.file);
+      headers["content-length"] = String(body.length);
+      response.writeHead(statusCode, headers);
+      response.end(body);
+    } catch (error) {
+      respondFileReadError(response, error);
+    }
   } else {
-    response.writeHead(statusCode, headers);
-    createReadStream(resolved.file).pipe(response);
+    const stream = createReadStream(resolved.file);
+    stream.on("error", (error) => {
+      respondFileReadError(response, error);
+    });
+    stream.once("open", () => {
+      if (response.destroyed || response.writableEnded) {
+        stream.destroy();
+        return;
+      }
+      response.writeHead(statusCode, headers);
+      stream.pipe(response);
+    });
+    response.once("close", () => {
+      if (!response.writableFinished) stream.destroy();
+    });
   }
 });
 

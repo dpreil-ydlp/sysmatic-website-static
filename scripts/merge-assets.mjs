@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, readFile, rename, rm, writeFile, readdir } from "node:fs/promises";
+import { access, cp, mkdir, readFile, rename, rm, writeFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,14 +28,19 @@ function isHashedAsset(name) {
 
 async function exists(file) {
   try {
-    await readFile(file);
+    await access(file);
     return true;
   } catch {
     return false;
   }
 }
 
+let hasGitDir;
 async function restoreFromHistory(relativePath) {
+  if (hasGitDir === undefined) {
+    hasGitDir = await exists(path.join(repoRoot, ".git"));
+  }
+  if (!hasGitDir) return null;
   for (const revision of ["HEAD", "0eecbdab3197f2c754765a8b4de002e918979a7f"]) {
     try {
       return execFileSync("git", ["show", revision + ":" + relativePath], {

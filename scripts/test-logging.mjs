@@ -24,7 +24,7 @@ import {
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
 const serverScript = new URL("./serve-dist.mjs", import.meta.url);
-const leadLogFile = path.join(projectRoot, "output", "audit-requests.jsonl");
+const realLeadLogFile = path.join(projectRoot, "output", "audit-requests.jsonl");
 
 function startServer(envOverrides = {}) {
   const child = spawn(process.execPath, [serverScript.pathname], {
@@ -100,6 +100,19 @@ function parseJsonLines(text) {
 
   assert.equal(sanitizePath("/api/audit-requests?token=QUERY_SECRET&email=a@b.com"), "/api/audit-requests");
   assert.equal(sanitizePath("/%FF?secret=123#frag"), "/%FF");
+  const redactedNormalPath = sanitizePath(
+    "/users/path.unit@example.com/PIPE_UNIT_SECRET/Bearer%20UNIT_BEARER_TOK",
+    ["PIPE_UNIT_SECRET"],
+  );
+  assert.ok(!redactedNormalPath.includes("path.unit@example.com"), `path email leaked: ${redactedNormalPath}`);
+  assert.ok(!redactedNormalPath.includes("PIPE_UNIT_SECRET"), `path secret leaked: ${redactedNormalPath}`);
+  assert.ok(!redactedNormalPath.includes("UNIT_BEARER_TOK"), `path bearer leaked: ${redactedNormalPath}`);
+  const redactedMalformedPath = sanitizePath(
+    "/%FF/malformed%40example.com/PIPE_UNIT_SECRET",
+    ["PIPE_UNIT_SECRET"],
+  );
+  assert.ok(!redactedMalformedPath.includes("malformed%40example.com"), `encoded path email leaked: ${redactedMalformedPath}`);
+  assert.ok(!redactedMalformedPath.includes("PIPE_UNIT_SECRET"), `malformed path secret leaked: ${redactedMalformedPath}`);
 
   const sanitized = sanitizeText(
     "Error calling https://user:pass@hooks.example.com/hook?token=ABC123 with Bearer TOP_SECRET for alice@example.com",
@@ -178,8 +191,8 @@ function parseJsonLines(text) {
 // 3. End-to-end server logging, JSONL rotation, and PII/secret redaction test.
 {
   const logDir = mkdtempSync(path.join(os.tmpdir(), "sysmatic-log-e2e-"));
-  const hadLeadLog = existsSync(leadLogFile);
-  const priorLeadLog = hadLeadLog ? readFileSync(leadLogFile, "utf8") : null;
+  const tempAuditLogFile = path.join(logDir, "audit-requests.jsonl");
+  const realLeadLogBefore = existsSync(realLeadLogFile) ? readFileSync(realLeadLogFile, "utf8") : null;
 
   let webhookStatus = 200;
   const mockWebhook = createServer((req, res) => {
@@ -203,11 +216,14 @@ function parseJsonLines(text) {
     "WEBHOOK_SECRET_SENTINEL",
     "ASANA_SECRET_SENTINEL",
     "BAD_REQ_SECRET",
+    "path.leak@example.com",
+    "path.malformed@example.com",
   ];
 
   const srv = startServer({
     LOG_DIR: logDir,
     LOG_RETENTION_DAYS: "30",
+    AUDIT_REQUESTS_LOG_PATH: tempAuditLogFile,
     AUDIT_REQUEST_WEBHOOK_URL: `http://127.0.0.1:${mockPort}/hook?token=WEBHOOK_SECRET_SENTINEL`,
     ASANA_ACCESS_TOKEN: "ASANA_SECRET_SENTINEL",
   });
@@ -220,8 +236,13 @@ function parseJsonLines(text) {
     assert.equal(homeRes.status, 200);
     await homeRes.text();
 
-    // Malformed URL
-    const badRes = await fetch(`${baseUrl}/%FF?token=BAD_REQ_SECRET`);
+    // Normal path containing email + configured secret token
+    const pathLeakRes = await fetch(`${baseUrl}/users/path.leak@example.com/ASANA_SECRET_SENTINEL`);
+    assert.equal(pathLeakRes.status, 404);
+    await pathLeakRes.text();
+
+    // Malformed URL containing email + configured secret token
+    const badRes = await fetch(`${baseUrl}/%FF/path.malformed@example.com/ASANA_SECRET_SENTINEL?token=BAD_REQ_SECRET`);
     assert.equal(badRes.status, 400);
     await badRes.text();
 
@@ -330,18 +351,20 @@ function parseJsonLines(text) {
       assert.ok(!fileContent.includes(sentinel), `sentinel leaked to log file: ${sentinel}`);
     }
 
+    assert.ok(existsSync(tempAuditLogFile), "expected isolated temp audit-requests.jsonl to be written");
+    const tempAuditLines = readFileSync(tempAuditLogFile, "utf8").trim().split("\n");
+    assert.equal(tempAuditLines.length, 2, `expected 2 audit records in temp file, got ${tempAuditLines.length}`);
+    const realLeadLogAfter = existsSync(realLeadLogFile) ? readFileSync(realLeadLogFile, "utf8") : null;
+    assert.equal(realLeadLogAfter, realLeadLogBefore, "test must never mutate real output/audit-requests.jsonl");
+
     console.log("PASS valid JSONL on stdout and rotated app-YYYY-MM-DD.jsonl");
-    console.log("PASS zero PII/secret leakage across stdout and rotated log file");
+    console.log("PASS zero PII/secret leakage across stdout and rotated log file (including normal & malformed paths)");
+    console.log("PASS isolated temp AUDIT_REQUESTS_LOG_PATH without mutating output/audit-requests.jsonl");
   } finally {
     await srv.stop();
     mockWebhook.closeAllConnections();
     await new Promise((resolve) => mockWebhook.close(resolve));
     rmSync(logDir, { recursive: true, force: true });
-    if (hadLeadLog) {
-      writeFileSync(leadLogFile, priorLeadLog, "utf8");
-    } else if (existsSync(leadLogFile)) {
-      rmSync(leadLogFile, { force: true });
-    }
   }
 }
 
@@ -384,5 +407,41 @@ function parseJsonLines(text) {
   } finally {
     chmodSync(roDir, 0o755);
     rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+// 5. Server survives broken stdout pipe (EPIPE) and continues serving HTTP + writing rotated logs.
+{
+  const epipeDir = mkdtempSync(path.join(os.tmpdir(), "sysmatic-log-epipe-"));
+  const srv = startServer({
+    LOG_DIR: epipeDir,
+    AUDIT_REQUESTS_LOG_PATH: path.join(epipeDir, "audit-requests.jsonl"),
+  });
+  try {
+    const { baseUrl } = await srv.ready;
+
+    // Close the parent's read end of stdout so subsequent child stdout writes trigger EPIPE.
+    srv.child.stdout.destroy();
+
+    for (let i = 0; i < 3; i += 1) {
+      const res = await fetch(`${baseUrl}/`);
+      assert.equal(res.status, 200, `expected HTTP 200 after broken stdout pipe (attempt ${i + 1})`);
+      await res.text();
+    }
+
+    assert.equal(srv.child.exitCode, null, "server must not crash on broken stdout pipe (EPIPE)");
+    assert.equal(srv.child.signalCode, null, "server must not die from signal on broken stdout pipe");
+
+    await srv.stop();
+
+    const todayFile = path.join(epipeDir, `app-${new Date().toISOString().slice(0, 10)}.jsonl`);
+    assert.ok(existsSync(todayFile), `expected rotated log file after EPIPE: ${todayFile}`);
+    const fileRecords = parseJsonLines(readFileSync(todayFile, "utf8"));
+    const httpOkCount = fileRecords.filter((r) => r.event === "http_request" && r.status === 200).length;
+    assert.equal(httpOkCount, 3, `expected 3 http_request logs written to file after EPIPE, got ${httpOkCount}`);
+    console.log("PASS server survives broken stdout pipe (EPIPE) and keeps serving HTTP 200 + file logging");
+  } finally {
+    await srv.stop();
+    rmSync(epipeDir, { recursive: true, force: true });
   }
 }

@@ -4,12 +4,14 @@ import { appendFile, mkdir, readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createLogger, sanitizeErrorCode, sanitizePath } from "./logger.mjs";
+import { createLogger, sanitizeErrorCode } from "./logger.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const rootPrefix = root.endsWith(path.sep) ? root : root + path.sep;
 const projectRoot = path.resolve(root, "..");
-const leadLogFile = path.join(projectRoot, "output", "audit-requests.jsonl");
+const leadLogFile = process.env.AUDIT_REQUESTS_LOG_PATH
+  || process.env.AUDIT_LOG_PATH
+  || path.join(projectRoot, "output", "audit-requests.jsonl");
 const notFoundFile = path.join(root, "404.html");
 const hashedAssetPattern = /\.[a-f0-9]{8}\./i;
 const smallFileLimitBytes = 65536;
@@ -496,7 +498,7 @@ const server = createServer(async (request, response) => {
   const requestId = randomUUID();
   const startNs = process.hrtime.bigint();
   const method = request.method || "GET";
-  const safePath = sanitizePath(request.url || "/");
+  const safePath = logger.sanitizePath(request.url || "/");
 
   let responseBytes;
   const origWriteHead = response.writeHead.bind(response);
@@ -669,3 +671,22 @@ server.listen(port, host, () => {
     retention_days: logger.retentionDays,
   });
 });
+
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  await new Promise((resolve) => {
+    const timer = setTimeout(resolve, 1000);
+    server.close(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+    server.closeIdleConnections?.();
+  });
+  await logger.flush();
+  process.exit(0);
+}
+
+process.once("SIGTERM", () => void shutdown());
+process.once("SIGINT", () => void shutdown());

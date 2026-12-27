@@ -1,4 +1,5 @@
-import { appendFileSync, mkdirSync, readdirSync, unlinkSync } from "node:fs";
+import { readdirSync, unlinkSync } from "node:fs";
+import { appendFile, mkdir, readdir, unlink } from "node:fs/promises";
 import path from "node:path";
 
 export const DEFAULT_SERVICE = "sysmatic-website";
@@ -93,7 +94,7 @@ export function resolveRetentionDays(rawValue, { allowBelowMin = false } = {}) {
   return parsed;
 }
 
-export function sanitizePath(rawUrl) {
+export function sanitizePath(rawUrl, secrets = []) {
   let value = String(rawUrl ?? "/");
   // Strip CR/LF/control chars to prevent log injection.
   value = value.replace(/[\r\n\x00-\x1f\x7f]/g, "");
@@ -110,6 +111,33 @@ export function sanitizePath(rawUrl) {
       value = "/";
     }
   }
+  if (!value.startsWith("/")) {
+    value = "/" + value;
+  }
+
+  // Redact configured secrets (raw and URL-encoded) plus PII/token patterns before truncating.
+  const expandedSecrets = [];
+  for (const secret of secrets) {
+    if (typeof secret !== "string" || secret.length < 4) continue;
+    expandedSecrets.push(secret);
+    const encoded = encodeURIComponent(secret);
+    if (encoded !== secret && encoded.length >= 4) {
+      expandedSecrets.push(encoded);
+    }
+  }
+  const sortedSecrets = [...new Set(expandedSecrets)].sort((a, b) => b.length - a.length);
+  value = sanitizeText(value, sortedSecrets, { maxLength: Infinity });
+  // Redact percent-encoded email addresses (e.g. alice%40example.com) in paths.
+  value = value.replace(
+    /\b[A-Za-z0-9._%+-]+%40[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/gi,
+    "[REDACTED_EMAIL]",
+  );
+  // Redact URL-encoded Authorization-style credentials (e.g. Bearer%20SECRET) in paths.
+  value = value.replace(
+    /\b(Bearer|Basic|Token)(?:%20|\+)+[A-Za-z0-9._~+/=-]+/gi,
+    "$1 [REDACTED]",
+  );
+
   if (!value.startsWith("/")) {
     value = "/" + value;
   }
@@ -136,7 +164,7 @@ export function collectSecretsFromEnv(env = process.env, extraSecrets = []) {
   return [...new Set(secrets)].sort((a, b) => b.length - a.length);
 }
 
-export function sanitizeText(value, secrets = []) {
+export function sanitizeText(value, secrets = [], { maxLength = MAX_STRING_LENGTH } = {}) {
   let text = String(value ?? "");
   text = text.replace(/[\r\n\x00-\x1f\x7f]/g, " ");
 
@@ -169,8 +197,8 @@ export function sanitizeText(value, secrets = []) {
   // Redact email addresses.
   text = text.replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[REDACTED_EMAIL]");
 
-  if (text.length > MAX_STRING_LENGTH) {
-    text = text.slice(0, MAX_STRING_LENGTH) + "...";
+  if (Number.isFinite(maxLength) && text.length > maxLength) {
+    text = text.slice(0, maxLength) + "...";
   }
   return text;
 }
@@ -196,7 +224,7 @@ function sanitizeFields(fields, secrets) {
       result[key] = value;
     } else if (typeof value === "string") {
       result[key] = normalizedKey === "path"
-        ? sanitizePath(value)
+        ? sanitizePath(value, secrets)
         : sanitizeText(value, secrets);
     } else if (Array.isArray(value)) {
       result[key] = value
@@ -249,6 +277,46 @@ export function pruneLogFiles({
   return { retained, pruned, retentionDays: effectiveRetention };
 }
 
+async function pruneLogFilesAsync({
+  logDir,
+  retentionDays = DEFAULT_RETENTION_DAYS,
+  now = new Date(),
+  allowBelowMin = false,
+}) {
+  const effectiveRetention = resolveRetentionDays(retentionDays, { allowBelowMin });
+  const nowDate = typeof now === "function" ? now() : now;
+  const todayMs = utcMidnightMs(nowDate);
+  const retained = [];
+  const pruned = [];
+
+  let entries;
+  try {
+    entries = await readdir(logDir, { withFileTypes: true });
+  } catch (error) {
+    if (error && error.code === "ENOENT") {
+      return { retained, pruned, retentionDays: effectiveRetention };
+    }
+    throw error;
+  }
+
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const fileMs = parseLogFileDateMs(entry.name);
+    if (fileMs === null) continue;
+    const ageDays = Math.floor((todayMs - fileMs) / MS_PER_DAY);
+    if (ageDays > effectiveRetention) {
+      await unlink(path.join(logDir, entry.name));
+      pruned.push(entry.name);
+    } else {
+      retained.push(entry.name);
+    }
+  }
+
+  retained.sort();
+  pruned.sort();
+  return { retained, pruned, retentionDays: effectiveRetention };
+}
+
 export function createLogger(options = {}) {
   const env = options.env || process.env;
   const service = options.service || DEFAULT_SERVICE;
@@ -271,12 +339,26 @@ export function createLogger(options = {}) {
 
   let activeDateKey = null;
   let sinkWarningEmitted = false;
+  let stdoutBroken = false;
+  let writeChain = Promise.resolve();
+
+  if (stdout && typeof stdout.on === "function") {
+    stdout.on("error", () => {
+      // Handle EPIPE / ERR_STREAM_DESTROYED without crashing the server.
+      stdoutBroken = true;
+    });
+  }
 
   function writeStdout(line) {
+    if (stdoutBroken || !stdout || stdout.destroyed || stdout.writableEnded) {
+      stdoutBroken = true;
+      return;
+    }
     try {
       stdout.write(line);
     } catch {
       // Never crash the server if stdout write fails (e.g. broken pipe).
+      stdoutBroken = true;
     }
   }
 
@@ -294,23 +376,29 @@ export function createLogger(options = {}) {
     writeStdout(`${JSON.stringify(warningRecord)}\n`);
   }
 
-  function ensureDayReady(currentDate, timestamp) {
-    if (!fileEnabled) return null;
+  function enqueueFileOp(timestamp, op) {
+    if (!fileEnabled) return;
+    writeChain = writeChain
+      .then(async () => {
+        if (!fileEnabled) return;
+        await op();
+      })
+      .catch((error) => {
+        disableFileSink(error, timestamp);
+      });
+  }
+
+  async function ensureDayReadyAsync(currentDate) {
     const dateKey = utcDateKey(currentDate);
     if (dateKey !== activeDateKey) {
-      try {
-        mkdirSync(logDir, { recursive: true });
-        pruneLogFiles({
-          logDir,
-          retentionDays,
-          now: currentDate,
-          allowBelowMin: Boolean(options.allowBelowMinRetention),
-        });
-        activeDateKey = dateKey;
-      } catch (error) {
-        disableFileSink(error, timestamp);
-        return null;
-      }
+      await mkdir(logDir, { recursive: true });
+      await pruneLogFilesAsync({
+        logDir,
+        retentionDays,
+        now: currentDate,
+        allowBelowMin: Boolean(options.allowBelowMinRetention),
+      });
+      activeDateKey = dateKey;
     }
     return path.join(logDir, `app-${dateKey}.jsonl`);
   }
@@ -328,21 +416,21 @@ export function createLogger(options = {}) {
     const line = `${JSON.stringify(record)}\n`;
     writeStdout(line);
 
-    const filePath = ensureDayReady(currentDate, timestamp);
-    if (filePath) {
-      try {
-        appendFileSync(filePath, line, "utf8");
-      } catch (error) {
-        disableFileSink(error, timestamp);
-      }
+    if (fileEnabled) {
+      enqueueFileOp(timestamp, async () => {
+        const filePath = await ensureDayReadyAsync(currentDate);
+        await appendFile(filePath, line, "utf8");
+      });
     }
     return record;
   }
 
-  // Initialize log directory & prune expired logs eagerly on startup when file sink is enabled.
+  // Initialize log directory & prune expired logs asynchronously on startup when file sink is enabled.
   if (fileEnabled) {
     const currentDate = now();
-    ensureDayReady(currentDate, currentDate.toISOString());
+    enqueueFileOp(currentDate.toISOString(), async () => {
+      await ensureDayReadyAsync(currentDate);
+    });
   }
 
   return {
@@ -363,6 +451,12 @@ export function createLogger(options = {}) {
     },
     error(event, fields) {
       return emit("error", event, fields);
+    },
+    flush() {
+      return writeChain;
+    },
+    sanitizePath(rawUrl) {
+      return sanitizePath(rawUrl, secrets);
     },
     prune(overrideNow) {
       if (!fileEnabled) {

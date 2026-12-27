@@ -1,13 +1,17 @@
+import { randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { appendFile, mkdir, readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createLogger, sanitizeErrorCode } from "./logger.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const rootPrefix = root.endsWith(path.sep) ? root : root + path.sep;
 const projectRoot = path.resolve(root, "..");
-const leadLogFile = path.join(projectRoot, "output", "audit-requests.jsonl");
+const leadLogFile = process.env.AUDIT_REQUESTS_LOG_PATH
+  || process.env.AUDIT_LOG_PATH
+  || path.join(projectRoot, "output", "audit-requests.jsonl");
 const notFoundFile = path.join(root, "404.html");
 const hashedAssetPattern = /\.[a-f0-9]{8}\./i;
 const smallFileLimitBytes = 65536;
@@ -22,6 +26,7 @@ const asanaAssigneeGid = process.env.ASANA_ASSIGNEE_GID || "";
 const asanaProjectGid = process.env.ASANA_PROJECT_GID || "";
 const pipedriveApiToken = process.env.PIPEDRIVE_API_TOKEN || "";
 const pipedriveApiOrigin = "https://sysmatic.pipedrive.com";
+const logger = createLogger({ projectRoot });
 
 const contentTypes = {
   ".css": "text/css; charset=utf-8",
@@ -45,19 +50,33 @@ function requestPath(url) {
 }
 
 function respondBadRequest(response) {
-  response.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
-  response.end("Bad request URL\n");
+  const body = "Bad request URL\n";
+  response.writeHead(400, {
+    "content-type": "text/plain; charset=utf-8",
+    "content-length": String(Buffer.byteLength(body)),
+  });
+  response.end(body);
 }
 
-function respondFileReadError(response, error) {
+function respondFileReadError(response, error, requestId, safePath) {
+  const code = error && error.code === "ENOENT" ? 404 : 500;
+  logger[code === 404 ? "warn" : "error"]("file_read_error", {
+    request_id: requestId,
+    path: safePath,
+    status: code,
+    error_code: sanitizeErrorCode(error, "FILE_READ_ERROR"),
+  });
   if (response.destroyed || response.writableEnded) return;
   if (response.headersSent) {
     response.destroy();
     return;
   }
-  const code = error && error.code === "ENOENT" ? 404 : 500;
-  response.writeHead(code, { "content-type": "text/plain; charset=utf-8" });
-  response.end(code === 404 ? "Not found\n" : "Internal server error\n");
+  const body = code === 404 ? "Not found\n" : "Internal server error\n";
+  response.writeHead(code, {
+    "content-type": "text/plain; charset=utf-8",
+    "content-length": String(Buffer.byteLength(body)),
+  });
+  response.end(body);
 }
 
 async function statFile(file) {
@@ -136,18 +155,27 @@ function auditRequestNotes(record) {
 
 async function readPipedriveData(response, operation) {
   if (!response.ok) {
-    throw new Error(`Pipedrive ${operation} failed (${response.status})`);
+    const error = new Error(`Pipedrive ${operation} failed (${response.status})`);
+    error.code = "UPSTREAM_HTTP_ERROR";
+    error.upstreamStatus = response.status;
+    throw error;
   }
 
   let payload;
   try {
     payload = await response.json();
   } catch {
-    throw new Error(`Pipedrive ${operation} returned an invalid response`);
+    const error = new Error(`Pipedrive ${operation} returned an invalid response`);
+    error.code = "UPSTREAM_INVALID_RESPONSE";
+    error.upstreamStatus = response.status;
+    throw error;
   }
 
   if (!payload || payload.success === false || payload.data === undefined) {
-    throw new Error(`Pipedrive ${operation} failed`);
+    const error = new Error(`Pipedrive ${operation} failed`);
+    error.code = "UPSTREAM_REJECTED";
+    error.upstreamStatus = response.status;
+    throw error;
   }
   return payload.data;
 }
@@ -249,12 +277,29 @@ async function deliverPipedriveRequest(record) {
   );
 }
 
-async function deliverAuditRequest(record) {
+async function deliverAuditRequest(record, requestId) {
   const deliveries = ["local-log"];
 
   if (pipedriveApiToken) {
-    await deliverPipedriveRequest(record);
-    deliveries.push("pipedrive-lead");
+    try {
+      await deliverPipedriveRequest(record);
+      logger.info("audit_forward_result", {
+        request_id: requestId,
+        delivery_target: "pipedrive",
+        delivery_status: "ok",
+      });
+      deliveries.push("pipedrive-lead");
+    } catch (error) {
+      logger.error("audit_forward_error", {
+        request_id: requestId,
+        delivery_target: "pipedrive",
+        delivery_status: "failed",
+        status: error?.upstreamStatus,
+        error_code: sanitizeErrorCode(error, "PIPEDRIVE_DELIVERY_FAILED"),
+      });
+      error.logged = true;
+      throw error;
+    }
   } else if (asanaToken && asanaWorkspaceGid) {
     const name = String(record.name || "Unknown lead").trim();
     const company = String(record.company || "").trim();
@@ -267,48 +312,120 @@ async function deliverAuditRequest(record) {
       assignee: asanaAssigneeGid || undefined,
       projects: asanaProjectGid ? [asanaProjectGid] : undefined,
     };
-    const asanaResponse = await fetch("https://app.asana.com/api/1.0/tasks", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${asanaToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ data }),
-    });
-    if (!asanaResponse.ok) {
-      throw new Error(`Asana delivery failed (${asanaResponse.status})`);
+    try {
+      const asanaResponse = await fetch("https://app.asana.com/api/1.0/tasks", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${asanaToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ data }),
+      });
+      if (!asanaResponse.ok) {
+        const error = new Error(`Asana delivery failed (${asanaResponse.status})`);
+        error.code = "UPSTREAM_HTTP_ERROR";
+        error.upstreamStatus = asanaResponse.status;
+        throw error;
+      }
+      logger.info("audit_forward_result", {
+        request_id: requestId,
+        delivery_target: "asana",
+        delivery_status: "ok",
+        status: asanaResponse.status,
+      });
+      deliveries.push("asana-task");
+    } catch (error) {
+      logger.error("audit_forward_error", {
+        request_id: requestId,
+        delivery_target: "asana",
+        delivery_status: "failed",
+        status: error?.upstreamStatus,
+        error_code: sanitizeErrorCode(error, "ASANA_DELIVERY_FAILED"),
+      });
+      error.logged = true;
+      throw error;
     }
-    deliveries.push("asana-task");
   }
 
   if (auditWebhookUrl) {
-    const webhookResponse = await fetch(auditWebhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(record),
-    });
-    if (!webhookResponse.ok) {
-      throw new Error(`Webhook delivery failed: ${webhookResponse.status}`);
+    try {
+      const webhookResponse = await fetch(auditWebhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(record),
+      });
+      if (!webhookResponse.ok) {
+        const error = new Error(`Webhook delivery failed: ${webhookResponse.status}`);
+        error.code = "UPSTREAM_HTTP_ERROR";
+        error.upstreamStatus = webhookResponse.status;
+        throw error;
+      }
+      logger.info("audit_forward_result", {
+        request_id: requestId,
+        delivery_target: "webhook",
+        delivery_status: "ok",
+        status: webhookResponse.status,
+      });
+      deliveries.push("webhook");
+    } catch (error) {
+      logger.error("audit_forward_error", {
+        request_id: requestId,
+        delivery_target: "webhook",
+        delivery_status: "failed",
+        status: error?.upstreamStatus,
+        error_code: sanitizeErrorCode(error, "WEBHOOK_DELIVERY_FAILED"),
+      });
+      error.logged = true;
+      throw error;
     }
-    deliveries.push("webhook");
   }
 
   if (auditFormEndpoint) {
-    const formResponse = await fetch(auditFormEndpoint, {
-      method: "POST",
-      headers: { Accept: "application/json" },
-      body: auditRequestFormData(record),
-    });
-    if (!formResponse.ok) {
-      throw new Error(`Email delivery failed: ${formResponse.status}`);
+    try {
+      const formResponse = await fetch(auditFormEndpoint, {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: auditRequestFormData(record),
+      });
+      if (!formResponse.ok) {
+        const error = new Error(`Email delivery failed: ${formResponse.status}`);
+        error.code = "UPSTREAM_HTTP_ERROR";
+        error.upstreamStatus = formResponse.status;
+        throw error;
+      }
+      logger.info("audit_forward_result", {
+        request_id: requestId,
+        delivery_target: "form",
+        delivery_status: "ok",
+        status: formResponse.status,
+      });
+      deliveries.push("email");
+    } catch (error) {
+      logger.error("audit_forward_error", {
+        request_id: requestId,
+        delivery_target: "form",
+        delivery_status: "failed",
+        status: error?.upstreamStatus,
+        error_code: sanitizeErrorCode(error, "FORM_DELIVERY_FAILED"),
+      });
+      error.logged = true;
+      throw error;
     }
-    deliveries.push("email");
   }
 
   return deliveries;
 }
 
-async function handleAuditRequest(request, response) {
+function sendJson(response, statusCode, payload) {
+  const body = JSON.stringify(payload);
+  response.writeHead(statusCode, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": String(Buffer.byteLength(body)),
+  });
+  response.end(body);
+}
+
+async function handleAuditRequest(request, response, requestId) {
   try {
     const rawBody = await readBody(request);
     const contentType = request.headers["content-type"] || "";
@@ -322,19 +439,28 @@ async function handleAuditRequest(request, response) {
     const website = String(data.website || data._honey || "").trim();
 
     if (website) {
-      response.writeHead(200, { "content-type": "application/json; charset=utf-8" });
-      response.end(JSON.stringify({ ok: true }));
+      logger.info("audit_intake_rejected", {
+        request_id: requestId,
+        reason: "honeypot",
+        status: 200,
+      });
+      sendJson(response, 200, { ok: true });
       return;
     }
 
     if (!name || !email.includes("@") || bottleneck.length < 12) {
+      const status = acceptsHtml ? 303 : 400;
+      logger.warn("audit_intake_rejected", {
+        request_id: requestId,
+        reason: "validation_failed",
+        status,
+      });
       if (acceptsHtml) {
         response.writeHead(303, { location: "/contact" });
         response.end();
         return;
       }
-      response.writeHead(400, { "content-type": "application/json; charset=utf-8" });
-      response.end(JSON.stringify({ ok: false, error: "name, email, and bottleneck are required" }));
+      sendJson(response, 400, { ok: false, error: "name, email, and bottleneck are required" });
       return;
     }
 
@@ -344,97 +470,192 @@ async function handleAuditRequest(request, response) {
       leadLogFile,
       `${JSON.stringify(record)}\n`,
     );
-    const deliveries = await deliverAuditRequest(record);
+    logger.info("audit_intake_received", {
+      request_id: requestId,
+      source: record.source,
+    });
+    const deliveries = await deliverAuditRequest(record, requestId);
     if (acceptsHtml && !contentType.includes("application/json")) {
       response.writeHead(303, { location: "/contact#request-received" });
       response.end();
       return;
     }
-    response.writeHead(200, { "content-type": "application/json; charset=utf-8" });
-    response.end(JSON.stringify({ ok: true, deliveries }));
-  } catch {
-    console.error("audit request delivery failed");
-    response.writeHead(500, { "content-type": "application/json; charset=utf-8" });
-    response.end(JSON.stringify({ ok: false, error: "submission failed" }));
+    sendJson(response, 200, { ok: true, deliveries });
+  } catch (error) {
+    if (!error?.logged) {
+      logger.error("audit_forward_error", {
+        request_id: requestId,
+        delivery_target: "intake",
+        delivery_status: "failed",
+        error_code: sanitizeErrorCode(error, "AUDIT_INTAKE_FAILED"),
+      });
+    }
+    sendJson(response, 500, { ok: false, error: "submission failed" });
   }
 }
 
 const server = createServer(async (request, response) => {
-  let pathname;
-  try {
-    pathname = requestPath(request.url || "/");
-  } catch (error) {
-    if (!(error instanceof URIError)) throw error;
-    respondBadRequest(response);
-    return;
-  }
+  const requestId = randomUUID();
+  const startNs = process.hrtime.bigint();
+  const method = request.method || "GET";
+  const safePath = logger.sanitizePath(request.url || "/");
 
-  if (request.method === "POST" && pathname === "/api/audit-requests") {
-    await handleAuditRequest(request, response);
-    return;
-  }
-
-  let file;
-  try {
-    file = pathname === "/api/audit-requests" && request.method !== "POST"
-      ? await statFile(path.join(root, "index.html"))
-      : await resolveFile(pathname);
-  } catch (error) {
-    if (!(error instanceof URIError)) throw error;
-    respondBadRequest(response);
-    return;
-  }
-  const resolved = file || await statFile(notFoundFile);
-  if (!resolved) {
-    response.writeHead(404);
-    response.end("Not found");
-    return;
-  }
-
-  const ext = path.extname(resolved.file);
-  const headers = {
-    "content-type": contentTypes[ext] || "application/octet-stream",
-    "content-length": String(resolved.size),
-    "cache-control": ext === ".html"
-      ? "public, max-age=60, stale-while-revalidate=300"
-      : hashedAssetPattern.test(path.basename(resolved.file))
-        ? "public, max-age=31536000, immutable"
-        : "public, max-age=300",
-  };
-  if (ext === ".html") {
-    headers["x-sysmatic-content"] = "deep-homepage-v4";
-  }
-  const statusCode = file ? 200 : 404;
-  if (request.method === "HEAD") {
-    response.writeHead(statusCode, headers);
-    response.end();
-    return;
-  }
-  if (resolved.size <= smallFileLimitBytes) {
-    try {
-      const body = await readFile(resolved.file);
-      headers["content-length"] = String(body.length);
-      response.writeHead(statusCode, headers);
-      response.end(body);
-    } catch (error) {
-      respondFileReadError(response, error);
-    }
-  } else {
-    const stream = createReadStream(resolved.file);
-    stream.on("error", (error) => {
-      respondFileReadError(response, error);
-    });
-    stream.once("open", () => {
-      if (response.destroyed || response.writableEnded) {
-        stream.destroy();
-        return;
+  let responseBytes;
+  const origWriteHead = response.writeHead.bind(response);
+  response.writeHead = (statusCode, statusMessage, headersArg) => {
+    const hdrs = typeof statusMessage === "object" && statusMessage !== null ? statusMessage : headersArg;
+    if (hdrs && typeof hdrs === "object") {
+      for (const [k, v] of Object.entries(hdrs)) {
+        if (k.toLowerCase() === "content-length") {
+          const parsed = Number(v);
+          if (Number.isFinite(parsed)) responseBytes = parsed;
+        }
       }
+    }
+    return origWriteHead(statusCode, statusMessage, headersArg);
+  };
+
+  response.once("finish", () => {
+    const durationMs = Math.round(Number(process.hrtime.bigint() - startNs) / 1e5) / 10;
+    const status = response.statusCode;
+    const level = status >= 500 ? "error" : status >= 400 ? "warn" : "info";
+    const contentLength = response.getHeader("content-length");
+    const bytes = responseBytes !== undefined
+      ? responseBytes
+      : (contentLength !== undefined ? Number(contentLength) : undefined);
+    logger[level]("http_request", {
+      request_id: requestId,
+      method,
+      path: safePath,
+      status,
+      duration_ms: durationMs,
+      bytes,
+    });
+  });
+
+  try {
+    let pathname;
+    try {
+      pathname = requestPath(request.url || "/");
+    } catch (error) {
+      if (!(error instanceof URIError)) throw error;
+      logger.warn("http_bad_request", {
+        request_id: requestId,
+        method,
+        path: safePath,
+        status: 400,
+        error_code: "MALFORMED_URL",
+      });
+      respondBadRequest(response);
+      return;
+    }
+
+    if (method === "POST" && pathname === "/api/audit-requests") {
+      await handleAuditRequest(request, response, requestId);
+      return;
+    }
+
+    let file;
+    try {
+      file = pathname === "/api/audit-requests" && method !== "POST"
+        ? await statFile(path.join(root, "index.html"))
+        : await resolveFile(pathname);
+    } catch (error) {
+      if (!(error instanceof URIError)) throw error;
+      logger.warn("http_bad_request", {
+        request_id: requestId,
+        method,
+        path: safePath,
+        status: 400,
+        error_code: "MALFORMED_URL",
+      });
+      respondBadRequest(response);
+      return;
+    }
+    const resolved = file || await statFile(notFoundFile);
+    if (!resolved) {
+      const body = "Not found";
+      response.writeHead(404, {
+        "content-type": "text/plain; charset=utf-8",
+        "content-length": String(Buffer.byteLength(body)),
+      });
+      response.end(body);
+      return;
+    }
+
+    const ext = path.extname(resolved.file);
+    const headers = {
+      "content-type": contentTypes[ext] || "application/octet-stream",
+      "content-length": String(resolved.size),
+      "cache-control": ext === ".html"
+        ? "public, max-age=60, stale-while-revalidate=300"
+        : hashedAssetPattern.test(path.basename(resolved.file))
+          ? "public, max-age=31536000, immutable"
+          : "public, max-age=300",
+    };
+    if (ext === ".html") {
+      headers["x-sysmatic-content"] = "deep-homepage-v4";
+    }
+    const statusCode = file ? 200 : 404;
+    if (method === "HEAD") {
       response.writeHead(statusCode, headers);
-      stream.pipe(response);
+      response.end();
+      return;
+    }
+    if (resolved.size <= smallFileLimitBytes) {
+      try {
+        const body = await readFile(resolved.file);
+        headers["content-length"] = String(body.length);
+        response.writeHead(statusCode, headers);
+        response.end(body);
+      } catch (error) {
+        respondFileReadError(response, error, requestId, safePath);
+      }
+    } else {
+      const stream = createReadStream(resolved.file);
+      stream.on("error", (error) => {
+        respondFileReadError(response, error, requestId, safePath);
+      });
+      stream.once("open", () => {
+        if (response.destroyed || response.writableEnded) {
+          stream.destroy();
+          return;
+        }
+        response.writeHead(statusCode, headers);
+        stream.pipe(response);
+      });
+      response.once("close", () => {
+        if (!response.writableFinished) stream.destroy();
+      });
+    }
+  } catch (error) {
+    logger.error("server_error", {
+      request_id: requestId,
+      method,
+      path: safePath,
+      error_code: sanitizeErrorCode(error, "SERVER_ERROR"),
     });
-    response.once("close", () => {
-      if (!response.writableFinished) stream.destroy();
-    });
+    if (!response.destroyed && !response.writableEnded) {
+      if (response.headersSent) {
+        response.destroy();
+      } else {
+        const body = "Internal server error\n";
+        response.writeHead(500, {
+          "content-type": "text/plain; charset=utf-8",
+          "content-length": String(Buffer.byteLength(body)),
+        });
+        response.end(body);
+      }
+    }
+  }
+});
+
+server.on("error", (error) => {
+  logger.error("server_error", {
+    error_code: sanitizeErrorCode(error, "SERVER_ERROR"),
+  });
+  if (!server.listening) {
+    process.exitCode = 1;
   }
 });
 
@@ -442,4 +663,30 @@ server.listen(port, host, () => {
   const address = server.address();
   const boundPort = typeof address === "object" && address ? address.port : port;
   console.log(`Serving dist at http://${host}:${boundPort}/`);
+  logger.info("server_start", {
+    host,
+    port: boundPort,
+    log_dir: logger.logDir,
+    log_to_file: logger.fileEnabled,
+    retention_days: logger.retentionDays,
+  });
 });
+
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  await new Promise((resolve) => {
+    const timer = setTimeout(resolve, 1000);
+    server.close(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+    server.closeIdleConnections?.();
+  });
+  await logger.flush();
+  process.exit(0);
+}
+
+process.once("SIGTERM", () => void shutdown());
+process.once("SIGINT", () => void shutdown());

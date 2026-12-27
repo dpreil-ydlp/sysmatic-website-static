@@ -30,3 +30,14 @@ git push origin main
 ```
 
 Deploy the new commit through DigitalOcean's manual deployment action. This forward release keeps hashed assets for 30 days after their last reference; using DigitalOcean's older deployment can drop newer assets.
+
+## Logging and retention
+
+`scripts/serve-dist.mjs` emits structured single-line JSON logs via `scripts/logger.mjs` (while keeping the `Serving dist at http://...` startup ready line on `stdout`).
+
+- **Format:** Each JSONL record contains `ts` (ISO-8601 UTC), `level` (`info` | `warn` | `error`), `service` (`sysmatic-website`), `event`, and safe structured metadata (`request_id`, `method`, `path`, `status`, `duration_ms`, `bytes`, `error_code`, `delivery_target`, `delivery_status`).
+- **Dual sink:** All structured records are written consistently to `stdout` and appended to daily UTC-rotated files `app-YYYY-MM-DD.jsonl` under `LOG_DIR` (default `output/logs`). Set `LOG_TO_FILE=0` to disable file output; if `LOG_DIR` is unwritable, the server logs a `log_file_sink_disabled` warning and falls back to `stdout`-only without crashing.
+- **Retention:** `LOG_RETENTION_DAYS` defaults to `30` (minimum enforced `30` days). On startup and UTC day rollover, rotated `app-YYYY-MM-DD.jsonl` files strictly older than `LOG_RETENTION_DAYS` (aged `>= 31` days at the default) are pruned while files aged `0..30` days and non-log files remain untouched.
+- **PII and secret safety:** Request bodies, lead fields (`name`, `email`, `phone`, `company`, `bottleneck`), query strings (`?.*`), cookies, `Authorization` headers, and configured env secrets (`PIPEDRIVE_API_TOKEN`, `ASANA_ACCESS_TOKEN`, webhook/form URLs) are stripped or redacted before emission.
+- **DigitalOcean App Platform production retention:** App Platform container filesystems are ephemeral across deploys and restarts, so local `output/logs/app-YYYY-MM-DD.jsonl` files do not survive redeployments. Because all structured JSONL records are emitted to `stdout`, configure DigitalOcean App Platform **Log Forwarding** (App → Settings → App-Level Log Forwarding) to an external log sink (e.g., Papertrail, Datadog, Logtail/Better Stack, OpenSearch, or S3-backed archive) with a **>= 30-day retention policy** to satisfy production retention requirements.
+

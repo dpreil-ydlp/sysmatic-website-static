@@ -114,6 +114,21 @@ function parseJsonLines(text) {
   assert.ok(!redactedMalformedPath.includes("malformed%40example.com"), `encoded path email leaked: ${redactedMalformedPath}`);
   assert.ok(!redactedMalformedPath.includes("PIPE_UNIT_SECRET"), `malformed path secret leaked: ${redactedMalformedPath}`);
 
+  const redactedEncodedDotEmail = sanitizePath("/users/alice%40example%2Ecom");
+  assert.equal(redactedEncodedDotEmail, "/users/[REDACTED_EMAIL]");
+  const redactedMalformedEncodedDotEmail = sanitizePath("/%FF/alice%40example%2Ecom");
+  assert.equal(redactedMalformedEncodedDotEmail, "/%FF/[REDACTED_EMAIL]");
+  const redactedLowerEncodedSecret = sanitizePath("/hook/demo%2ftoken%2b123", ["demo/token+123"]);
+  assert.equal(redactedLowerEncodedSecret, "/hook/[REDACTED]");
+  const redactedUpperEncodedSecret = sanitizePath("/hook/demo%2Ftoken%2B123", ["demo/token+123"]);
+  assert.equal(redactedUpperEncodedSecret, "/hook/[REDACTED]");
+  const redactedEncodedSecretInText = sanitizeText(
+    "failed on demo%2ftoken%2b123 and demo%2Ftoken%2B123",
+    ["demo/token+123"],
+  );
+  assert.ok(!redactedEncodedSecretInText.includes("demo%2ftoken%2b123"), `lowercase encoded secret leaked: ${redactedEncodedSecretInText}`);
+  assert.ok(!redactedEncodedSecretInText.includes("demo%2Ftoken%2B123"), `uppercase encoded secret leaked: ${redactedEncodedSecretInText}`);
+
   const sanitized = sanitizeText(
     "Error calling https://user:pass@hooks.example.com/hook?token=ABC123 with Bearer TOP_SECRET for alice@example.com",
     ["TOP_SECRET"],
@@ -214,10 +229,14 @@ function parseJsonLines(text) {
     "QUERY_SECRET",
     "COOKIE_SECRET_SENTINEL",
     "WEBHOOK_SECRET_SENTINEL",
-    "ASANA_SECRET_SENTINEL",
     "BAD_REQ_SECRET",
     "path.leak@example.com",
     "path.malformed@example.com",
+    "alice@example.com",
+    "alice%40example%2Ecom",
+    "demo/token+123",
+    "demo%2ftoken%2b123",
+    "demo%2Ftoken%2B123",
   ];
 
   const srv = startServer({
@@ -225,7 +244,7 @@ function parseJsonLines(text) {
     LOG_RETENTION_DAYS: "30",
     AUDIT_REQUESTS_LOG_PATH: tempAuditLogFile,
     AUDIT_REQUEST_WEBHOOK_URL: `http://127.0.0.1:${mockPort}/hook?token=WEBHOOK_SECRET_SENTINEL`,
-    ASANA_ACCESS_TOKEN: "ASANA_SECRET_SENTINEL",
+    ASANA_ACCESS_TOKEN: "demo/token+123",
   });
 
   try {
@@ -237,14 +256,28 @@ function parseJsonLines(text) {
     await homeRes.text();
 
     // Normal path containing email + configured secret token
-    const pathLeakRes = await fetch(`${baseUrl}/users/path.leak@example.com/ASANA_SECRET_SENTINEL`);
+    const pathLeakRes = await fetch(`${baseUrl}/users/path.leak@example.com/demo/token+123`);
     assert.equal(pathLeakRes.status, 404);
     await pathLeakRes.text();
 
     // Malformed URL containing email + configured secret token
-    const badRes = await fetch(`${baseUrl}/%FF/path.malformed@example.com/ASANA_SECRET_SENTINEL?token=BAD_REQ_SECRET`);
+    const badRes = await fetch(`${baseUrl}/%FF/path.malformed@example.com/demo/token+123?token=BAD_REQ_SECRET`);
     assert.equal(badRes.status, 400);
     await badRes.text();
+
+    // Percent-encoded email with encoded dot (404 and 400)
+    const encodedDotEmailRes = await fetch(`${baseUrl}/users/alice%40example%2Ecom`);
+    assert.equal(encodedDotEmailRes.status, 404);
+    await encodedDotEmailRes.text();
+
+    const malformedEncodedDotEmailRes = await fetch(`${baseUrl}/%FF/alice%40example%2Ecom`);
+    assert.equal(malformedEncodedDotEmailRes.status, 400);
+    await malformedEncodedDotEmailRes.text();
+
+    // Lowercase percent-encoded configured secret (demo/token+123)
+    const encodedSecretRes = await fetch(`${baseUrl}/hook/demo%2ftoken%2b123`);
+    assert.equal(encodedSecretRes.status, 404);
+    await encodedSecretRes.text();
 
     // Honeypot rejection
     const honeyRes = await fetch(`${baseUrl}/api/audit-requests?token=QUERY_SECRET`, {

@@ -94,6 +94,28 @@ export function resolveRetentionDays(rawValue, { allowBelowMin = false } = {}) {
   return parsed;
 }
 
+function safeDecodePercent(str) {
+  return str.replace(/(?:%[0-9a-fA-F]{2})+/g, (seq) => {
+    try {
+      return decodeURIComponent(seq);
+    } catch {
+      return seq.replace(/%[0-7][0-9a-fA-F]/g, (asciiHex) => decodeURIComponent(asciiHex));
+    }
+  });
+}
+
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildPercentEncodedSecretRegex(encodedSecret) {
+  const pattern = escapeRegExp(encodedSecret).replace(
+    /%([0-9A-F]{2})/gi,
+    (_, hex) => `%${hex.split("").map((ch) => (/[A-Fa-f]/.test(ch) ? `[${ch.toUpperCase()}${ch.toLowerCase()}]` : ch)).join("")}`,
+  );
+  return new RegExp(pattern, "g");
+}
+
 export function sanitizePath(rawUrl, secrets = []) {
   let value = String(rawUrl ?? "/");
   // Strip CR/LF/control chars to prevent log injection.
@@ -115,24 +137,28 @@ export function sanitizePath(rawUrl, secrets = []) {
     value = "/" + value;
   }
 
-  // Redact configured secrets (raw and URL-encoded) plus PII/token patterns before truncating.
+  // Safely decode valid %XX sequences (leaving invalid sequences like /%FF intact)
+  // before running secret/PII redaction so percent-encoded emails and secrets are caught.
+  value = safeDecodePercent(value);
+  value = value.replace(/[\r\n\x00-\x1f\x7f]/g, "");
+
+  // Redact configured secrets (raw and decoded) plus PII/token patterns before truncating.
   const expandedSecrets = [];
   for (const secret of secrets) {
     if (typeof secret !== "string" || secret.length < 4) continue;
     expandedSecrets.push(secret);
-    const encoded = encodeURIComponent(secret);
-    if (encoded !== secret && encoded.length >= 4) {
-      expandedSecrets.push(encoded);
+    const decoded = safeDecodePercent(secret);
+    if (decoded !== secret && decoded.length >= 4) {
+      expandedSecrets.push(decoded);
     }
   }
   const sortedSecrets = [...new Set(expandedSecrets)].sort((a, b) => b.length - a.length);
   value = sanitizeText(value, sortedSecrets, { maxLength: Infinity });
-  // Redact percent-encoded email addresses (e.g. alice%40example.com) in paths.
+  // Defense-in-depth for any remaining percent-encoded email or URL-encoded credentials.
   value = value.replace(
     /\b[A-Za-z0-9._%+-]+%40[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/gi,
     "[REDACTED_EMAIL]",
   );
-  // Redact URL-encoded Authorization-style credentials (e.g. Bearer%20SECRET) in paths.
   value = value.replace(
     /\b(Bearer|Basic|Token)(?:%20|\+)+[A-Za-z0-9._~+/=-]+/gi,
     "$1 [REDACTED]",
@@ -169,8 +195,13 @@ export function sanitizeText(value, secrets = [], { maxLength = MAX_STRING_LENGT
   text = text.replace(/[\r\n\x00-\x1f\x7f]/g, " ");
 
   for (const secret of secrets) {
-    if (secret && text.includes(secret)) {
+    if (!secret) continue;
+    if (text.includes(secret)) {
       text = text.split(secret).join("[REDACTED]");
+    }
+    const encoded = encodeURIComponent(secret);
+    if (encoded !== secret && encoded.length >= 4 && text.includes("%")) {
+      text = text.replace(buildPercentEncodedSecretRegex(encoded), "[REDACTED]");
     }
   }
 

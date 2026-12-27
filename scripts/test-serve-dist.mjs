@@ -1,56 +1,48 @@
-import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createServer } from "node:net";
-import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
 const serverScript = new URL("./serve-dist.mjs", import.meta.url);
 
-async function findFreePort() {
-  for (let port = 49152; port <= 65535; port += 1) {
-    const probe = createServer();
-    try {
-      await new Promise((resolve, reject) => {
-        probe.once("error", reject);
-        probe.listen(port, "127.0.0.1", resolve);
-      });
-      await new Promise((resolve, reject) => probe.close((error) => error ? reject(error) : resolve()));
-      return port;
-    } catch {
-      probe.close();
-    }
-  }
-  throw new Error("No free TCP port in 49152–65535");
-}
-
-async function waitForServer(child, baseUrl) {
-  const deadline = Date.now() + 5000;
-  while (Date.now() < deadline && child.exitCode === null) {
-    try {
-      const response = await fetch(baseUrl);
-      if (response.status === 200) return;
-    } catch {
-      await delay(25);
-    }
-  }
-  throw new Error(`Server did not start. Exit code: ${child.exitCode}`);
-}
-
-const port = await findFreePort();
-const baseUrl = `http://127.0.0.1:${port}`;
 const child = spawn(process.execPath, [serverScript.pathname], {
   cwd: projectRoot,
-  env: { PATH: process.env.PATH, HOST: "127.0.0.1", PORT: String(port) },
+  env: { PATH: process.env.PATH, HOST: "127.0.0.1", PORT: "0" },
   stdio: ["ignore", "pipe", "pipe"],
 });
 let stdout = "";
 let stderr = "";
-child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
 child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
 
+function waitForListeningUrl() {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`Server did not start. Exit code: ${child.exitCode}`));
+    }, 5000);
+    const cleanup = () => {
+      clearTimeout(timer);
+      child.stdout.off("data", onData);
+      child.off("exit", onExit);
+    };
+    const onExit = () => {
+      cleanup();
+      reject(new Error(`Server exited early with code ${child.exitCode}: ${stderr.trim() || stdout.trim()}`));
+    };
+    const onData = (chunk) => {
+      stdout += chunk;
+      const match = stdout.match(/Serving dist at (http:\/\/127\.0\.0\.1:(\d+))\//);
+      if (match) {
+        cleanup();
+        child.stdout.on("data", (more) => { stdout += more; });
+        resolve({ baseUrl: match[1], port: Number(match[2]) });
+      }
+    };
+    child.stdout.setEncoding("utf8").on("data", onData);
+    child.once("exit", onExit);
+  });
+}
+
 try {
-  await waitForServer(child, baseUrl);
+  const { baseUrl, port } = await waitForListeningUrl();
 
   const paths = ["/%FF", "/%E0%A4%A", "/..%2F..%2Fetc%2Fpasswd"];
   const results = [];
@@ -66,7 +58,6 @@ try {
     } catch (error) {
       results.push({ path: requestPath, error: error.message });
     }
-    await delay(50);
   }
 
   let rootResult;

@@ -4,12 +4,11 @@ import hashlib
 import json
 import os
 import re
+import select
 import shutil
-import socket
 import subprocess
 import tempfile
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -19,19 +18,42 @@ REPO = Path(__file__).resolve().parents[1]
 LIVE_COMMIT = "0eecbdab3197f2c754765a8b4de002e918979a7f"
 
 
-def free_port():
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
-
-def status(url):
+def launch_browser(playwright):
+    channel = os.environ.get("PLAYWRIGHT_CHANNEL")
+    if channel:
+        return playwright.chromium.launch(channel=channel, headless=True)
     try:
-        with urllib.request.urlopen(url) as response:
-            response.read()
-            return response.status
-    except urllib.error.HTTPError as error:
-        return error.code
+        return playwright.chromium.launch(headless=True)
+    except Exception:
+        return playwright.chromium.launch(channel="chrome", headless=True)
+
+
+def read_bound_url(child, timeout=10.0):
+    deadline = time.monotonic() + timeout
+    fd = child.stdout.fileno()
+    buf = b""
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError(
+                f"Timed out after {timeout:.1f}s waiting for serve-dist.mjs to bind "
+                f"(stdout={buf.decode('utf-8', 'replace')!r})"
+            )
+        ready, _, _ = select.select([fd], [], [], remaining)
+        if not ready:
+            continue
+        chunk = os.read(fd, 4096)
+        if not chunk:
+            break
+        buf += chunk
+        text = buf.decode("utf-8", "replace")
+        match = re.search(r"Serving dist at (http://127\.0\.0\.1:\d+)/", text)
+        if match:
+            return match.group(1)
+    stderr = child.stderr.read() if child.stderr else ""
+    raise RuntimeError(
+        f"Server failed to bind: stdout={buf.decode('utf-8', 'replace')!r} stderr={stderr!r}"
+    )
 
 
 def response(url):
@@ -58,32 +80,29 @@ with tempfile.TemporaryDirectory(prefix="asset-retention-") as temp:
     copy_tree(REPO / "scripts", root / "scripts")
     copy_tree(REPO / "dist", root / "dist")
     shutil.copy2(REPO / "assets-manifest.json", root / "assets-manifest.json")
+    legacy_payloads = {}
     for legacy in ("site.css", "site.js"):
         payload = subprocess.run(
             ["git", "show", LIVE_COMMIT + ":dist/assets/" + legacy], cwd=REPO,
             capture_output=True, check=True,
         ).stdout
+        legacy_payloads["/assets/" + legacy] = payload
         (root / "dist/assets" / legacy).write_bytes(payload)
-    port = free_port()
-    base = "http://127.0.0.1:" + str(port)
     child = subprocess.Popen(
         ["node", str(root / "scripts/serve-dist.mjs")], cwd=root,
-        env={"PATH": os.environ["PATH"], "PORT": str(port), "HOST": "127.0.0.1"},
-        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        env={"PATH": os.environ["PATH"], "PORT": "0", "HOST": "127.0.0.1"},
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
     try:
-        for _ in range(100):
-            try:
-                if status(base + "/") == 200:
-                    break
-            except OSError:
-                time.sleep(0.05)
+        base = read_bound_url(child)
 
         old_html = (root / "dist/case-studies/index.html").read_text()
         old_css = re.search(r'<link rel="stylesheet" href="([^"]+)"', old_html)[1]
         old_css_text = (root / "dist" / old_css.lstrip("/")).read_text()
         manifest_path = root / "assets-manifest.json"
         manifest = json.loads(manifest_path.read_text())
+        old_first_released = manifest[old_css]["first_released"]
+        assert old_first_released, "manifest entry missing first_released: " + str(manifest[old_css])
         manifest[old_css]["last_referenced"] = "2026-09-01"
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
 
@@ -101,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="asset-retention-") as temp:
         assert (root / "dist/logo.png").exists(), "unhashed static file missing from new build was dropped"
 
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(channel="chrome", headless=True)
+            browser = launch_browser(playwright)
             context = browser.new_context()
             page = context.new_page()
             css_responses = []
@@ -110,12 +129,12 @@ with tempfile.TemporaryDirectory(prefix="asset-retention-") as temp:
             cached_url = base + "/case-studies/"
             page.route(cached_url, lambda route: route.fulfill(
                 status=200, content_type="text/html", body=old_html))
-            page.goto(cached_url, wait_until="networkidle")
+            page.goto(cached_url, wait_until="load")
             old_status = next((code for url, code in css_responses if url == base + old_css), None)
             assert old_status == 200, "cached HTML CSS returned " + str(old_status)
             refreshed = json.loads(manifest_path.read_text())[old_css]
             assert refreshed == {
-                "first_released": "2026-10-26", "last_referenced": "2026-11-26"
+                "first_released": old_first_released, "last_referenced": "2026-11-26"
             }, "current asset dates were not migrated and refreshed: " + str(refreshed)
             computed = page.evaluate(
                 "({font:getComputedStyle(document.body).fontFamily,"
@@ -123,7 +142,7 @@ with tempfile.TemporaryDirectory(prefix="asset-retention-") as temp:
             assert "Times" not in computed["font"], "fallback font applied: " + str(computed)
             assert computed["margin"] != "8px", "browser default margin applied: " + str(computed)
             page.unroute(cached_url)
-            next_response = page.goto(base + "/case-studies/", wait_until="networkidle")
+            next_response = page.goto(base + "/case-studies/", wait_until="load")
             new_canary = page.evaluate(
                 "getComputedStyle(document.documentElement).getPropertyValue('--sol-release-canary').trim()")
             assert next_response.status == 200 and new_canary == "forward", (
@@ -141,7 +160,8 @@ with tempfile.TemporaryDirectory(prefix="asset-retention-") as temp:
             newer_url = base + "/ideas/"
             rollback_page.route(newer_url, lambda route: route.fulfill(
                 status=200, content_type="text/html", body=newer_html))
-            rollback_page.goto(newer_url, wait_until="networkidle")
+            rollback_page.goto(newer_url, wait_until="load")
+            rollback_page.evaluate("document.fonts.ready")
             required_types = {".css", ".js", ".woff2"}
             seen_types = {re.search(r"\.(?:css|js|woff2)(?:$|\?)", url).group(0).split("?")[0]
                           for url, code in newer_responses if code == 200}
@@ -162,10 +182,7 @@ with tempfile.TemporaryDirectory(prefix="asset-retention-") as temp:
         legacy_statuses = {}
         for url in legacy_urls:
             code, headers, body = response(base + url)
-            live_body = subprocess.run(
-                ["git", "show", LIVE_COMMIT + ":dist" + url], cwd=REPO,
-                capture_output=True, check=True,
-            ).stdout
+            live_body = legacy_payloads[url]
             legacy_statuses[url] = code
             assert headers.get("cache-control") == "public, max-age=300", (url, headers.get("cache-control"))
             assert body == live_body, url + " differs from the live legacy file"

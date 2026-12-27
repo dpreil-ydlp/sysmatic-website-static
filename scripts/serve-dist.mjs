@@ -1,12 +1,16 @@
 import { createReadStream } from "node:fs";
-import { access, appendFile, mkdir, stat } from "node:fs/promises";
+import { appendFile, mkdir, readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
+const rootPrefix = root.endsWith(path.sep) ? root : root + path.sep;
 const projectRoot = path.resolve(root, "..");
 const leadLogFile = path.join(projectRoot, "output", "audit-requests.jsonl");
+const notFoundFile = path.join(root, "404.html");
+const hashedAssetPattern = /\.[a-f0-9]{8}\./i;
+const smallFileLimitBytes = 65536;
 const port = Number(process.env.PORT || 5173);
 const host = process.env.HOST || "127.0.0.1";
 const auditEmailTo = process.env.AUDIT_REQUEST_EMAIL_TO || "dovid@sysmatic.ai";
@@ -34,14 +38,10 @@ const contentTypes = {
 
 function requestPath(url) {
   try {
-    return new URL(url, `http://${host}:${port}`).pathname;
+    return new URL(url, "http://localhost").pathname;
   } catch {
     throw new URIError("Malformed request URL");
   }
-}
-
-function cleanPath(url) {
-  return decodeURIComponent(requestPath(url)).replace(/^\/+/, "");
 }
 
 function respondBadRequest(response) {
@@ -49,31 +49,40 @@ function respondBadRequest(response) {
   response.end("Bad request URL\n");
 }
 
-async function exists(file) {
+function respondFileReadError(response, error) {
+  if (response.destroyed || response.writableEnded) return;
+  if (response.headersSent) {
+    response.destroy();
+    return;
+  }
+  const code = error && error.code === "ENOENT" ? 404 : 500;
+  response.writeHead(code, { "content-type": "text/plain; charset=utf-8" });
+  response.end(code === 404 ? "Not found\n" : "Internal server error\n");
+}
+
+async function statFile(file) {
   try {
-    await access(file);
-    return true;
+    const info = await stat(file);
+    return info.isFile() ? { file, size: info.size } : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-async function resolveFile(requestUrl) {
-  const requested = cleanPath(requestUrl);
+async function resolveFile(pathname) {
+  const requested = decodeURIComponent(pathname).replace(/^\/+/, "");
   const candidate = path.resolve(root, requested);
-  if (!candidate.startsWith(root)) return null;
+  if (candidate !== root && !candidate.startsWith(rootPrefix)) return null;
 
-  if (await exists(candidate)) {
+  try {
     const info = await stat(candidate);
-    if (info.isFile()) return candidate;
+    if (info.isFile()) return { file: candidate, size: info.size };
     if (info.isDirectory()) {
-      const indexFile = path.join(candidate, "index.html");
-      if (await exists(indexFile)) return indexFile;
+      return await statFile(path.join(candidate, "index.html"));
     }
+  } catch {
+    return null;
   }
-
-  const directoryIndex = path.join(candidate, "index.html");
-  if (await exists(directoryIndex)) return directoryIndex;
 
   return null;
 }
@@ -350,7 +359,7 @@ async function handleAuditRequest(request, response) {
   }
 }
 
-createServer(async (request, response) => {
+const server = createServer(async (request, response) => {
   let pathname;
   try {
     pathname = requestPath(request.url || "/");
@@ -365,39 +374,72 @@ createServer(async (request, response) => {
     return;
   }
 
-  const apiFallback = pathname === "/api/audit-requests" && request.method !== "POST"
-    ? path.join(root, "index.html")
-    : null;
   let file;
   try {
-    file = apiFallback || await resolveFile(request.url || "/");
+    file = pathname === "/api/audit-requests" && request.method !== "POST"
+      ? await statFile(path.join(root, "index.html"))
+      : await resolveFile(pathname);
   } catch (error) {
     if (!(error instanceof URIError)) throw error;
     respondBadRequest(response);
     return;
   }
-  const notFoundFile = path.join(root, "404.html");
-  const responseFile = file || (await exists(notFoundFile) ? notFoundFile : null);
-  if (!responseFile) {
+  const resolved = file || await statFile(notFoundFile);
+  if (!resolved) {
     response.writeHead(404);
     response.end("Not found");
     return;
   }
 
-  const ext = path.extname(responseFile);
+  const ext = path.extname(resolved.file);
   const headers = {
     "content-type": contentTypes[ext] || "application/octet-stream",
+    "content-length": String(resolved.size),
     "cache-control": ext === ".html"
       ? "public, max-age=60, stale-while-revalidate=300"
-      : /\.[a-f0-9]{8}\./i.test(path.basename(responseFile))
+      : hashedAssetPattern.test(path.basename(resolved.file))
         ? "public, max-age=31536000, immutable"
         : "public, max-age=300",
   };
   if (ext === ".html") {
     headers["x-sysmatic-content"] = "deep-homepage-v4";
   }
-  response.writeHead(file ? 200 : 404, headers);
-  createReadStream(responseFile).pipe(response);
-}).listen(port, host, () => {
-  console.log(`Serving dist at http://${host}:${port}/`);
+  const statusCode = file ? 200 : 404;
+  if (request.method === "HEAD") {
+    response.writeHead(statusCode, headers);
+    response.end();
+    return;
+  }
+  if (resolved.size <= smallFileLimitBytes) {
+    try {
+      const body = await readFile(resolved.file);
+      headers["content-length"] = String(body.length);
+      response.writeHead(statusCode, headers);
+      response.end(body);
+    } catch (error) {
+      respondFileReadError(response, error);
+    }
+  } else {
+    const stream = createReadStream(resolved.file);
+    stream.on("error", (error) => {
+      respondFileReadError(response, error);
+    });
+    stream.once("open", () => {
+      if (response.destroyed || response.writableEnded) {
+        stream.destroy();
+        return;
+      }
+      response.writeHead(statusCode, headers);
+      stream.pipe(response);
+    });
+    response.once("close", () => {
+      if (!response.writableFinished) stream.destroy();
+    });
+  }
+});
+
+server.listen(port, host, () => {
+  const address = server.address();
+  const boundPort = typeof address === "object" && address ? address.port : port;
+  console.log(`Serving dist at http://${host}:${boundPort}/`);
 });
